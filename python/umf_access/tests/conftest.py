@@ -38,6 +38,7 @@ NEEDS_LOCAL_POSTGRES_OR_BUN = [
     "test_tolerated_extensions_native.py",
     "test_tolerated_change_native.py",
     "test_signed_identity_native.py",
+    "test_app_lower_native.py",
     "test_signed_identity_install_native.py",
     "test_signed_identity_session_native.py",
     "test_membership_install_native.py",

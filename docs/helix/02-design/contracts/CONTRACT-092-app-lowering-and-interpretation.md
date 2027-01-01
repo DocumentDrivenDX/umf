@@ -704,6 +704,8 @@ so by name **[G2]**.
 - **Not a host's store.** No host serves from it, and no conformance result depends
   on it. The corpus may run its database cases through it as a report, never as a
   gate. Where it differs from PostgreSQL, PostgreSQL is right.
+  `python/umf_access/tests/test_app_lower_native.py` runs `app.lower` select rules and read sets on PostgreSQL 18 and
+  compares each person's rows with this preview's, including a record with no rules and a joined record.
 
 ### The check runner
 

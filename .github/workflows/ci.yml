@@ -620,6 +620,42 @@ jobs:
           initdb --version | grep -F ' 18.'
           python -m pytest -q -p no:cacheprovider --noconftest -n 4 python/umf_access/tests/test_signed_identity_install_native.py python/umf_access/tests/test_signed_identity_session_native.py
 
+  python-app-lower-native:
+    needs: python-native
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: python-native
+          path: ${{ runner.temp }}/python-native
+      - name: PostgreSQL 18 server binaries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-common
+          echo 'create_main_cluster = false' | sudo tee -a /etc/postgresql-common/createcluster.conf
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y postgresql-18
+          echo /usr/lib/postgresql/18/bin >> "$GITHUB_PATH"
+      - name: Install the Python packages from source
+        env:
+          UMF_NATIVE_PREBUILT_DIR: ${{ runner.temp }}/python-native
+        run: |
+          chmod +x "$UMF_NATIVE_PREBUILT_DIR/umf"
+          python -m pip install --upgrade pip
+          python -m pip install pytest 'psycopg[binary]' 'umf-weft==0.4.59'
+          python -m pip install ./python ./python/umf_codegen ./python/umf_access
+      - name: app.lower select rules and read sets on PostgreSQL 18 match app.preview (SD-038, CONTRACT-092; umf-weft 0.4.59 is batten's lock)
+        run: |
+          initdb --version | grep -F ' 18.'
+          python -m pytest -q -p no:cacheprovider --noconftest python/umf_access/tests/test_app_lower_native.py
+
   # The quarantined files, informationally (they are expected to fail; see scripts/known-failures.txt).
   # Slow-suite jobs run on the daily schedule and on a manual dispatch of main only: a dispatch on
   # a feature branch spent 150-250 minutes on results nobody merges, while the schedule already
