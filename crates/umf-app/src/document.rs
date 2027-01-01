@@ -10,6 +10,7 @@ pub(crate) mod derive;
 pub(crate) mod lower;
 mod lowering;
 pub(crate) mod preview;
+mod preview_write;
 
 use crate::tree::{Lit, Node, Parser};
 use crate::{rule_tree, Diag};
