@@ -341,6 +341,34 @@ The deadline and the host's health signal are the host's (SD-038 section 10).
 **Preview.** `app.preview` does not run handlers. A handler action in a preview is
 `APP_NOT_LOWERED`.
 
+### The lowered action, `app.bind` and `app.interpret` (B3)
+
+`app.lower` returns `actions`, one entry per recipe action that lowers whole: `{id, module, profile,
+authorization, parameters, keys, inputChecks, clock, omit, failures, tx2}`. `tx2` is a `tx/2` action that the
+core's `actions/tx2/admit` admits (CONTRACT-911): the leading entity asserts `found-<parameter>`, then the
+precondition asserts `pre-<id>`, then the recipe's effects under their own ids. An action that does not lower
+whole is reported `APP_NOT_LOWERED` at the path of what stopped it and is not emitted: a handler action, an
+effect kind other than `create`, `set`, `delete`, `link` and `unlink`, a `policy` authorization, a
+many-to-many association, an aggregate precondition (until C4), a precondition that reads two entity
+parameters or a derived value, or a related field under `not`.
+
+`app.bind` takes `{document, action, identity, params, keys, issued_at, store_now?}` and returns
+`{ok:true, inputs, action, omitted}` or `{ok:false, code, field?, message}`. `inputs` holds each parameter
+(an entity parameter is its key), the fresh `keys` the host passes, and `$user.key`. Numbers that fit 2^53 are
+numbers; every other number travels as text until a decimal carrier exists. `action` is the `tx/2` action for
+this call: under `graph-write/2` an assignment from an optional parameter the call left out is removed, and a
+`set` left with no assignment is dropped (`omitted`); under `graph-write/1` the parameter is bound to null. The
+refusals come in the order above. Facets enforced are type, `allowedValues`, `length`, `precision`, `scale` and
+`integerWidth`. `store_now` is passed only for a fresh execution, after the replay decision; when the action
+reads the clock, an `issued_at` more than 5 minutes from it is `INVALID` with `field: issued_at`.
+
+`app.interpret` takes `{document, action, outcome, inputs?, omitted?}`, where `outcome` is the `outcome` of
+`actions/tx2/interpret`, and returns the app outcome of the table above. A `retry` outcome is refused as
+`INVALID`.
+
+**Team creation's `bootstrap` mark is not built:** nothing in the app document says which record is a scope
+record or which record holds memberships.
+
 ## Many rows in one action
 
 A recipe writes exact keys. "Submit a week and lock its entries" has two forms, and the
