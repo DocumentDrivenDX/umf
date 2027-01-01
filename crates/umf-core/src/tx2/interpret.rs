@@ -7,7 +7,13 @@ use super::{diagnostics, invalid, text, RECEIPT_PROFILE};
 use crate::native_failure;
 use crate::read_sets::Diag;
 
-const ROW_STATUSES: [&str; 4] = ["ok", "expect_unmet", "limit_exceeded", "merge_violation"];
+const ROW_STATUSES: [&str; 5] = [
+    "ok",
+    "expect_unmet",
+    "limit_exceeded",
+    "merge_violation",
+    "denied",
+];
 
 struct Effect<'a> {
     id: &'a str,
@@ -229,9 +235,16 @@ fn interpret_checked(request: &Value) -> Result<Value, Diag> {
                 Diag::new(
                     "INVALID",
                     format!("{at}/status"),
-                    "A status is ok, expect_unmet, limit_exceeded or merge_violation",
+                    "A status is ok, expect_unmet, limit_exceeded, merge_violation or denied",
                 )
             })?;
+        if status == "denied" && text(row, "sqlstate") != Some("42501") {
+            return Err(Diag::new(
+                "INVALID",
+                format!("{at}/sqlstate"),
+                "A denied status row carries sqlstate 42501",
+            ));
+        }
         if status != "ok" && index + 1 != rows.len() {
             return Err(Diag::new(
                 "INVALID",
@@ -274,6 +287,14 @@ fn interpret_checked(request: &Value) -> Result<Value, Diag> {
         map.insert("failure".into(), failure);
         let keyed = map["status"] == "rejected";
         (Value::Object(map), keyed)
+    } else if rows
+        .last()
+        .is_some_and(|row| text(row, "status") == Some("denied"))
+    {
+        let last = next - 1;
+        let mut map = outcome_at("denied", &effects[last], last);
+        map.insert("failure".into(), classify(&rows[last])?);
+        (Value::Object(map), false)
     } else if stopped {
         let last = next - 1;
         let mut map = outcome_at("rejected", &effects[last], last);
