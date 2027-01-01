@@ -366,6 +366,7 @@ mod codegen;
 pub mod core_key_tuple_binding;
 mod fixtures_binding;
 mod read_sets_binding;
+mod prepared_tables_binding;
 pub mod core_key_verification_binding;
 pub mod core_record_type_verification_binding;
 #[cfg(feature = "embedded-adapters")]
@@ -3084,6 +3085,9 @@ pub(crate) fn dispatch(
     }
     if failures_binding::OPERATIONS.contains(&op.as_str()) {
         return failures_binding::execute(&op, &request, &mut operation_context);
+    }
+    if op == prepared_tables_binding::ADMIT_OPERATION {
+        return prepared_tables_binding::execute(&request, &mut operation_context);
     }
     if tx2_binding::OPERATIONS.contains(&op.as_str()) {
         return tx2_binding::execute(&op, &request, &mut operation_context);

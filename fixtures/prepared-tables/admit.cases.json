@@ -1,0 +1,877 @@
+{
+ "profile": "umf.fixtures/1",
+ "corpus": "prepared-tables",
+ "version": "1",
+ "cases": [
+  {
+   "kind": "operation",
+   "id": "admit-valid",
+   "operation": "preparedTables/admit",
+   "input": {
+    "artifact": "{\"artifactDigest\":\"b8964d46808bd8d893f032cf29565e95235cfe8b81a491545a1ff06be140ec40\",\"issuer\":{\"codegenResourceDigest\":\"454349e422f05297191ead13e21d3db520e5abef52055e4964b82fb213f593a1\",\"umfVersion\":\"0.10.24\",\"weftVersion\":\"0.4.59\"},\"modules\":{\"app\":{\"binding\":{\"modelJson\":\"{\\\"tables\\\":[]}\",\"modelSha256\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\",\"nativeLifecycle\":{\"configurationDigest\":\"62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15\",\"deploymentDigest\":\"81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b\",\"module\":\"app\",\"version\":\"umf.table-lifecycle/0.1\"},\"schema\":\"app\"},\"deployment\":{\"bundleDigest\":\"81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b\",\"canonicalization\":\"RFC8785\",\"configuration\":{\"schema\":\"app\"},\"configurationDigest\":\"62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15\",\"module\":\"app\",\"source\":{\"format\":\"json\",\"utf8\":\"{\\\"tables\\\":[]}\"},\"sourceDigest\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\",\"steps\":[],\"version\":\"umf.table-deployment/0.1\"},\"lifecycle\":{\"tables\":[]},\"operations\":{\"get\":{\"declaration\":{\"id\":\"get\",\"version\":\"umf.table-operation/0.1\"},\"entryDigest\":\"4916a94a9d6cfb680c552be9d1eadeaa484c5f36c4486d544e8bf321448b9897\",\"kind\":\"query\",\"shapes\":{\"fixed\":{\"dbapiParameterOrder\":[\"id\"],\"dbapiSql\":\"SELECT 1 WHERE $1\",\"nativeDescriptionSql\":\"SELECT 1\",\"obligations\":[],\"outputs\":[{\"name\":\"n\"}],\"parameterSources\":[{\"kind\":\"input\",\"name\":\"id\"}],\"programDigest\":\"0b160e643f03e9cd58be808be0fb88aa7a081096b93dd9496ed8e6d3d342a6c6\",\"result\":{\"kind\":\"one\",\"maxRows\":1},\"transport\":\"dbapi\",\"version\":\"weft.table-operation/0.1\"}}}},\"readSets\":{\"rs\":{\"declaration\":{\"id\":\"rs\"},\"entryDigest\":\"ed672755cf32587832414a523ed2b02c06bb61c4b139e75fda623ca364255e7a\",\"nodes\":{\"root\":{\"dbapiParameterOrder\":[\"id\"],\"dbapiSql\":\"SELECT 1 WHERE $1\",\"nativeDescriptionSql\":\"SELECT 1\",\"obligations\":[],\"outputs\":[{\"name\":\"n\"}],\"parameterSources\":[{\"kind\":\"input\",\"name\":\"id\"}],\"programDigest\":\"0b160e643f03e9cd58be808be0fb88aa7a081096b93dd9496ed8e6d3d342a6c6\",\"result\":{\"kind\":\"one\",\"maxRows\":1},\"transport\":\"dbapi\",\"version\":\"weft.table-operation/0.1\"}},\"sourceDigest\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\"}}}},\"operationProfile\":\"weft.table-operation-module/0.2\",\"target\":{\"major\":18,\"profile\":\"postgresql18\"},\"version\":\"umf.prepared-tables/1\"}",
+    "trustedDigest": "b8964d46808bd8d893f032cf29565e95235cfe8b81a491545a1ff06be140ec40",
+    "expect": {
+     "target": {
+      "profile": "postgresql18",
+      "major": 18
+     },
+     "operationProfile": "weft.table-operation-module/0.2"
+    },
+    "references": {
+     "app": {
+      "bundleDigest": "81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b",
+      "sourceDigest": "cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc",
+      "configurationDigest": "62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15"
+     }
+    }
+   },
+   "expect": {
+    "result": {
+     "artifactDigest": "b8964d46808bd8d893f032cf29565e95235cfe8b81a491545a1ff06be140ec40",
+     "modules": {
+      "app": {
+       "bundle": {
+        "version": "umf.table-deployment/0.1",
+        "canonicalization": "RFC8785",
+        "source": {
+         "format": "json",
+         "utf8": "{\"tables\":[]}"
+        },
+        "sourceDigest": "cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc",
+        "configuration": {
+         "schema": "app"
+        },
+        "configurationDigest": "62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15",
+        "module": "app",
+        "steps": [],
+        "bundleDigest": "81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b"
+       },
+       "binding": {
+        "modelJson": "{\"tables\":[]}",
+        "modelSha256": "cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc",
+        "schema": "app",
+        "nativeLifecycle": {
+         "version": "umf.table-lifecycle/0.1",
+         "module": "app",
+         "configurationDigest": "62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15",
+         "deploymentDigest": "81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b"
+        }
+       },
+       "lifecycle": {
+        "tables": []
+       },
+       "configuration": {
+        "schema": "app"
+       },
+       "bundleDigest": "81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b",
+       "sourceDigest": "cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc",
+       "configurationDigest": "62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15",
+       "operations": {
+        "get": {
+         "kind": "query",
+         "entryDigest": "4916a94a9d6cfb680c552be9d1eadeaa484c5f36c4486d544e8bf321448b9897",
+         "shapes": {
+          "fixed": {
+           "dbapiSql": "SELECT 1 WHERE $1",
+           "nativeDescriptionSql": "SELECT 1",
+           "dbapiParameterOrder": [
+            "id"
+           ],
+           "parameterSources": [
+            {
+             "kind": "input",
+             "name": "id"
+            }
+           ],
+           "outputs": [
+            {
+             "name": "n"
+            }
+           ],
+           "result": {
+            "kind": "one",
+            "maxRows": 1
+           },
+           "obligations": [],
+           "transport": "dbapi",
+           "version": "weft.table-operation/0.1",
+           "programDigest": "0b160e643f03e9cd58be808be0fb88aa7a081096b93dd9496ed8e6d3d342a6c6"
+          }
+         }
+        }
+       },
+       "readSets": {
+        "rs": {
+         "entryDigest": "ed672755cf32587832414a523ed2b02c06bb61c4b139e75fda623ca364255e7a"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "admit-valid-fractional-number",
+   "operation": "preparedTables/admit",
+   "input": {
+    "artifact": "{\"artifactDigest\":\"35950e1f3a143fe500ac994342a6bb20da7ea3243b343d213ad6aa1726ef4966\",\"issuer\":{\"codegenResourceDigest\":\"454349e422f05297191ead13e21d3db520e5abef52055e4964b82fb213f593a1\",\"umfVersion\":\"0.10.24\",\"weftVersion\":\"0.4.59\"},\"modules\":{\"app\":{\"binding\":{\"modelJson\":\"{\\\"tables\\\":[]}\",\"modelSha256\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\",\"nativeLifecycle\":{\"configurationDigest\":\"62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15\",\"deploymentDigest\":\"81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b\",\"module\":\"app\",\"version\":\"umf.table-lifecycle/0.1\"},\"schema\":\"app\"},\"deployment\":{\"bundleDigest\":\"81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b\",\"canonicalization\":\"RFC8785\",\"configuration\":{\"schema\":\"app\"},\"configurationDigest\":\"62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15\",\"module\":\"app\",\"source\":{\"format\":\"json\",\"utf8\":\"{\\\"tables\\\":[]}\"},\"sourceDigest\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\",\"steps\":[],\"version\":\"umf.table-deployment/0.1\"},\"lifecycle\":{\"tables\":[]},\"operations\":{\"get\":{\"declaration\":{\"id\":\"get\",\"scale\":0.5,\"version\":\"umf.table-operation/0.1\"},\"entryDigest\":\"46459f2c3fc9d78c9e8ffde06a9653d279952313d32a713246de5630f0d2495d\",\"kind\":\"query\",\"shapes\":{\"fixed\":{\"dbapiParameterOrder\":[\"id\"],\"dbapiSql\":\"SELECT 1 WHERE $1\",\"nativeDescriptionSql\":\"SELECT 1\",\"obligations\":[],\"outputs\":[{\"name\":\"n\"}],\"parameterSources\":[{\"kind\":\"input\",\"name\":\"id\"}],\"programDigest\":\"0b160e643f03e9cd58be808be0fb88aa7a081096b93dd9496ed8e6d3d342a6c6\",\"result\":{\"kind\":\"one\",\"maxRows\":1},\"transport\":\"dbapi\",\"version\":\"weft.table-operation/0.1\"}}}},\"readSets\":{\"rs\":{\"declaration\":{\"id\":\"rs\"},\"entryDigest\":\"ed672755cf32587832414a523ed2b02c06bb61c4b139e75fda623ca364255e7a\",\"nodes\":{\"root\":{\"dbapiParameterOrder\":[\"id\"],\"dbapiSql\":\"SELECT 1 WHERE $1\",\"nativeDescriptionSql\":\"SELECT 1\",\"obligations\":[],\"outputs\":[{\"name\":\"n\"}],\"parameterSources\":[{\"kind\":\"input\",\"name\":\"id\"}],\"programDigest\":\"0b160e643f03e9cd58be808be0fb88aa7a081096b93dd9496ed8e6d3d342a6c6\",\"result\":{\"kind\":\"one\",\"maxRows\":1},\"transport\":\"dbapi\",\"version\":\"weft.table-operation/0.1\"}},\"sourceDigest\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\"}}}},\"operationProfile\":\"weft.table-operation-module/0.2\",\"target\":{\"major\":18,\"profile\":\"postgresql18\"},\"version\":\"umf.prepared-tables/1\"}",
+    "trustedDigest": "35950e1f3a143fe500ac994342a6bb20da7ea3243b343d213ad6aa1726ef4966",
+    "expect": {
+     "target": {
+      "profile": "postgresql18",
+      "major": 18
+     },
+     "operationProfile": "weft.table-operation-module/0.2"
+    },
+    "references": {
+     "app": {
+      "bundleDigest": "81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b",
+      "sourceDigest": "cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc",
+      "configurationDigest": "62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15"
+     }
+    }
+   },
+   "expect": {
+    "result": {
+     "artifactDigest": "35950e1f3a143fe500ac994342a6bb20da7ea3243b343d213ad6aa1726ef4966",
+     "modules": {
+      "app": {
+       "bundle": {
+        "version": "umf.table-deployment/0.1",
+        "canonicalization": "RFC8785",
+        "source": {
+         "format": "json",
+         "utf8": "{\"tables\":[]}"
+        },
+        "sourceDigest": "cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc",
+        "configuration": {
+         "schema": "app"
+        },
+        "configurationDigest": "62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15",
+        "module": "app",
+        "steps": [],
+        "bundleDigest": "81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b"
+       },
+       "binding": {
+        "modelJson": "{\"tables\":[]}",
+        "modelSha256": "cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc",
+        "schema": "app",
+        "nativeLifecycle": {
+         "version": "umf.table-lifecycle/0.1",
+         "module": "app",
+         "configurationDigest": "62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15",
+         "deploymentDigest": "81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b"
+        }
+       },
+       "lifecycle": {
+        "tables": []
+       },
+       "configuration": {
+        "schema": "app"
+       },
+       "bundleDigest": "81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b",
+       "sourceDigest": "cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc",
+       "configurationDigest": "62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15",
+       "operations": {
+        "get": {
+         "kind": "query",
+         "entryDigest": "46459f2c3fc9d78c9e8ffde06a9653d279952313d32a713246de5630f0d2495d",
+         "shapes": {
+          "fixed": {
+           "dbapiSql": "SELECT 1 WHERE $1",
+           "nativeDescriptionSql": "SELECT 1",
+           "dbapiParameterOrder": [
+            "id"
+           ],
+           "parameterSources": [
+            {
+             "kind": "input",
+             "name": "id"
+            }
+           ],
+           "outputs": [
+            {
+             "name": "n"
+            }
+           ],
+           "result": {
+            "kind": "one",
+            "maxRows": 1
+           },
+           "obligations": [],
+           "transport": "dbapi",
+           "version": "weft.table-operation/0.1",
+           "programDigest": "0b160e643f03e9cd58be808be0fb88aa7a081096b93dd9496ed8e6d3d342a6c6"
+          }
+         }
+        }
+       },
+       "readSets": {
+        "rs": {
+         "entryDigest": "ed672755cf32587832414a523ed2b02c06bb61c4b139e75fda623ca364255e7a"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "shape-not-json",
+   "operation": "preparedTables/admit",
+   "input": {
+    "artifact": "{not json",
+    "trustedDigest": "b8964d46808bd8d893f032cf29565e95235cfe8b81a491545a1ff06be140ec40",
+    "expect": {
+     "target": {
+      "profile": "postgresql18",
+      "major": 18
+     },
+     "operationProfile": "weft.table-operation-module/0.2"
+    },
+    "references": {
+     "app": {
+      "bundleDigest": "81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b",
+      "sourceDigest": "cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc",
+      "configurationDigest": "62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15"
+     }
+    }
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "PREPARED_TABLES_SHAPE",
+      "path": ""
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "shape-duplicate-member",
+   "operation": "preparedTables/admit",
+   "input": {
+    "artifact": "{\"artifactDigest\":\"b8964d46808bd8d893f032cf29565e95235cfe8b81a491545a1ff06be140ec40\",\"issuer\":{\"codegenResourceDigest\":\"454349e422f05297191ead13e21d3db520e5abef52055e4964b82fb213f593a1\",\"umfVersion\":\"0.10.24\",\"weftVersion\":\"0.4.59\"},\"modules\":{\"app\":{\"binding\":{\"modelJson\":\"{\\\"tables\\\":[]}\",\"modelSha256\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\",\"nativeLifecycle\":{\"configurationDigest\":\"62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15\",\"deploymentDigest\":\"81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b\",\"module\":\"app\",\"version\":\"umf.table-lifecycle/0.1\"},\"schema\":\"app\"},\"deployment\":{\"bundleDigest\":\"81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b\",\"canonicalization\":\"RFC8785\",\"configuration\":{\"schema\":\"app\"},\"configurationDigest\":\"62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15\",\"module\":\"app\",\"source\":{\"format\":\"json\",\"utf8\":\"{\\\"tables\\\":[]}\"},\"sourceDigest\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\",\"steps\":[],\"version\":\"umf.table-deployment/0.1\"},\"lifecycle\":{\"tables\":[]},\"operations\":{\"get\":{\"declaration\":{\"id\":\"get\",\"version\":\"umf.table-operation/0.1\"},\"entryDigest\":\"4916a94a9d6cfb680c552be9d1eadeaa484c5f36c4486d544e8bf321448b9897\",\"kind\":\"query\",\"shapes\":{\"fixed\":{\"dbapiParameterOrder\":[\"id\"],\"dbapiSql\":\"SELECT 1 WHERE $1\",\"nativeDescriptionSql\":\"SELECT 1\",\"obligations\":[],\"outputs\":[{\"name\":\"n\"}],\"parameterSources\":[{\"kind\":\"input\",\"name\":\"id\"}],\"programDigest\":\"0b160e643f03e9cd58be808be0fb88aa7a081096b93dd9496ed8e6d3d342a6c6\",\"result\":{\"kind\":\"one\",\"maxRows\":1},\"transport\":\"dbapi\",\"version\":\"weft.table-operation/0.1\"}}}},\"readSets\":{\"rs\":{\"declaration\":{\"id\":\"rs\"},\"entryDigest\":\"ed672755cf32587832414a523ed2b02c06bb61c4b139e75fda623ca364255e7a\",\"nodes\":{\"root\":{\"dbapiParameterOrder\":[\"id\"],\"dbapiSql\":\"SELECT 1 WHERE $1\",\"nativeDescriptionSql\":\"SELECT 1\",\"obligations\":[],\"outputs\":[{\"name\":\"n\"}],\"parameterSources\":[{\"kind\":\"input\",\"name\":\"id\"}],\"programDigest\":\"0b160e643f03e9cd58be808be0fb88aa7a081096b93dd9496ed8e6d3d342a6c6\",\"result\":{\"kind\":\"one\",\"maxRows\":1},\"transport\":\"dbapi\",\"version\":\"weft.table-operation/0.1\"}},\"sourceDigest\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\"}}}},\"operationProfile\":\"weft.table-operation-module/0.2\",\"target\":{\"major\":18,\"profile\":\"postgresql18\"},\"version\":\"umf.prepared-tables/1\",\"version\":\"umf.prepared-tables/1\"}",
+    "trustedDigest": "b8964d46808bd8d893f032cf29565e95235cfe8b81a491545a1ff06be140ec40",
+    "expect": {
+     "target": {
+      "profile": "postgresql18",
+      "major": 18
+     },
+     "operationProfile": "weft.table-operation-module/0.2"
+    },
+    "references": {
+     "app": {
+      "bundleDigest": "81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b",
+      "sourceDigest": "cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc",
+      "configurationDigest": "62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15"
+     }
+    }
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "PREPARED_TABLES_SHAPE",
+      "path": ""
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "shape-extra-member",
+   "operation": "preparedTables/admit",
+   "input": {
+    "artifact": "{\"artifactDigest\":\"7d400b0fd297d5db5a63a60ede830293fadbf44f78c68fc5806f54e8c55f57b1\",\"extra\":1,\"issuer\":{\"codegenResourceDigest\":\"454349e422f05297191ead13e21d3db520e5abef52055e4964b82fb213f593a1\",\"umfVersion\":\"0.10.24\",\"weftVersion\":\"0.4.59\"},\"modules\":{\"app\":{\"binding\":{\"modelJson\":\"{\\\"tables\\\":[]}\",\"modelSha256\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\",\"nativeLifecycle\":{\"configurationDigest\":\"62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15\",\"deploymentDigest\":\"81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b\",\"module\":\"app\",\"version\":\"umf.table-lifecycle/0.1\"},\"schema\":\"app\"},\"deployment\":{\"bundleDigest\":\"81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b\",\"canonicalization\":\"RFC8785\",\"configuration\":{\"schema\":\"app\"},\"configurationDigest\":\"62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15\",\"module\":\"app\",\"source\":{\"format\":\"json\",\"utf8\":\"{\\\"tables\\\":[]}\"},\"sourceDigest\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\",\"steps\":[],\"version\":\"umf.table-deployment/0.1\"},\"lifecycle\":{\"tables\":[]},\"operations\":{\"get\":{\"declaration\":{\"id\":\"get\",\"version\":\"umf.table-operation/0.1\"},\"entryDigest\":\"4916a94a9d6cfb680c552be9d1eadeaa484c5f36c4486d544e8bf321448b9897\",\"kind\":\"query\",\"shapes\":{\"fixed\":{\"dbapiParameterOrder\":[\"id\"],\"dbapiSql\":\"SELECT 1 WHERE $1\",\"nativeDescriptionSql\":\"SELECT 1\",\"obligations\":[],\"outputs\":[{\"name\":\"n\"}],\"parameterSources\":[{\"kind\":\"input\",\"name\":\"id\"}],\"programDigest\":\"0b160e643f03e9cd58be808be0fb88aa7a081096b93dd9496ed8e6d3d342a6c6\",\"result\":{\"kind\":\"one\",\"maxRows\":1},\"transport\":\"dbapi\",\"version\":\"weft.table-operation/0.1\"}}}},\"readSets\":{\"rs\":{\"declaration\":{\"id\":\"rs\"},\"entryDigest\":\"ed672755cf32587832414a523ed2b02c06bb61c4b139e75fda623ca364255e7a\",\"nodes\":{\"root\":{\"dbapiParameterOrder\":[\"id\"],\"dbapiSql\":\"SELECT 1 WHERE $1\",\"nativeDescriptionSql\":\"SELECT 1\",\"obligations\":[],\"outputs\":[{\"name\":\"n\"}],\"parameterSources\":[{\"kind\":\"input\",\"name\":\"id\"}],\"programDigest\":\"0b160e643f03e9cd58be808be0fb88aa7a081096b93dd9496ed8e6d3d342a6c6\",\"result\":{\"kind\":\"one\",\"maxRows\":1},\"transport\":\"dbapi\",\"version\":\"weft.table-operation/0.1\"}},\"sourceDigest\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\"}}}},\"operationProfile\":\"weft.table-operation-module/0.2\",\"target\":{\"major\":18,\"profile\":\"postgresql18\"},\"version\":\"umf.prepared-tables/1\"}",
+    "trustedDigest": "7d400b0fd297d5db5a63a60ede830293fadbf44f78c68fc5806f54e8c55f57b1",
+    "expect": {
+     "target": {
+      "profile": "postgresql18",
+      "major": 18
+     },
+     "operationProfile": "weft.table-operation-module/0.2"
+    },
+    "references": {
+     "app": {
+      "bundleDigest": "81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b",
+      "sourceDigest": "cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc",
+      "configurationDigest": "62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15"
+     }
+    }
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "PREPARED_TABLES_SHAPE",
+      "path": "/extra"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "shape-signature-reserved",
+   "operation": "preparedTables/admit",
+   "input": {
+    "artifact": "{\"artifactDigest\":\"fd785eb122528a1484e9291e2eb7d3319e20ea3dfa583b2b7b70bc6bd239f39a\",\"issuer\":{\"codegenResourceDigest\":\"454349e422f05297191ead13e21d3db520e5abef52055e4964b82fb213f593a1\",\"umfVersion\":\"0.10.24\",\"weftVersion\":\"0.4.59\"},\"modules\":{\"app\":{\"binding\":{\"modelJson\":\"{\\\"tables\\\":[]}\",\"modelSha256\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\",\"nativeLifecycle\":{\"configurationDigest\":\"62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15\",\"deploymentDigest\":\"81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b\",\"module\":\"app\",\"version\":\"umf.table-lifecycle/0.1\"},\"schema\":\"app\"},\"deployment\":{\"bundleDigest\":\"81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b\",\"canonicalization\":\"RFC8785\",\"configuration\":{\"schema\":\"app\"},\"configurationDigest\":\"62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15\",\"module\":\"app\",\"source\":{\"format\":\"json\",\"utf8\":\"{\\\"tables\\\":[]}\"},\"sourceDigest\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\",\"steps\":[],\"version\":\"umf.table-deployment/0.1\"},\"lifecycle\":{\"tables\":[]},\"operations\":{\"get\":{\"declaration\":{\"id\":\"get\",\"version\":\"umf.table-operation/0.1\"},\"entryDigest\":\"4916a94a9d6cfb680c552be9d1eadeaa484c5f36c4486d544e8bf321448b9897\",\"kind\":\"query\",\"shapes\":{\"fixed\":{\"dbapiParameterOrder\":[\"id\"],\"dbapiSql\":\"SELECT 1 WHERE $1\",\"nativeDescriptionSql\":\"SELECT 1\",\"obligations\":[],\"outputs\":[{\"name\":\"n\"}],\"parameterSources\":[{\"kind\":\"input\",\"name\":\"id\"}],\"programDigest\":\"0b160e643f03e9cd58be808be0fb88aa7a081096b93dd9496ed8e6d3d342a6c6\",\"result\":{\"kind\":\"one\",\"maxRows\":1},\"transport\":\"dbapi\",\"version\":\"weft.table-operation/0.1\"}}}},\"readSets\":{\"rs\":{\"declaration\":{\"id\":\"rs\"},\"entryDigest\":\"ed672755cf32587832414a523ed2b02c06bb61c4b139e75fda623ca364255e7a\",\"nodes\":{\"root\":{\"dbapiParameterOrder\":[\"id\"],\"dbapiSql\":\"SELECT 1 WHERE $1\",\"nativeDescriptionSql\":\"SELECT 1\",\"obligations\":[],\"outputs\":[{\"name\":\"n\"}],\"parameterSources\":[{\"kind\":\"input\",\"name\":\"id\"}],\"programDigest\":\"0b160e643f03e9cd58be808be0fb88aa7a081096b93dd9496ed8e6d3d342a6c6\",\"result\":{\"kind\":\"one\",\"maxRows\":1},\"transport\":\"dbapi\",\"version\":\"weft.table-operation/0.1\"}},\"sourceDigest\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\"}}}},\"operationProfile\":\"weft.table-operation-module/0.2\",\"signature\":{},\"target\":{\"major\":18,\"profile\":\"postgresql18\"},\"version\":\"umf.prepared-tables/1\"}",
+    "trustedDigest": "fd785eb122528a1484e9291e2eb7d3319e20ea3dfa583b2b7b70bc6bd239f39a",
+    "expect": {
+     "target": {
+      "profile": "postgresql18",
+      "major": 18
+     },
+     "operationProfile": "weft.table-operation-module/0.2"
+    },
+    "references": {
+     "app": {
+      "bundleDigest": "81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b",
+      "sourceDigest": "cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc",
+      "configurationDigest": "62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15"
+     }
+    }
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "PREPARED_TABLES_SHAPE",
+      "path": "/signature"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "shape-missing-member",
+   "operation": "preparedTables/admit",
+   "input": {
+    "artifact": "{\"artifactDigest\":\"6cc79598d57e191b2b20f599340d41978f093198251d07093d92c8364d02f00a\",\"issuer\":{\"codegenResourceDigest\":\"454349e422f05297191ead13e21d3db520e5abef52055e4964b82fb213f593a1\",\"umfVersion\":\"0.10.24\",\"weftVersion\":\"0.4.59\"},\"modules\":{\"app\":{\"binding\":{\"modelJson\":\"{\\\"tables\\\":[]}\",\"modelSha256\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\",\"nativeLifecycle\":{\"configurationDigest\":\"62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15\",\"deploymentDigest\":\"81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b\",\"module\":\"app\",\"version\":\"umf.table-lifecycle/0.1\"},\"schema\":\"app\"},\"deployment\":{\"bundleDigest\":\"81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b\",\"canonicalization\":\"RFC8785\",\"configuration\":{\"schema\":\"app\"},\"configurationDigest\":\"62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15\",\"module\":\"app\",\"source\":{\"format\":\"json\",\"utf8\":\"{\\\"tables\\\":[]}\"},\"sourceDigest\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\",\"steps\":[],\"version\":\"umf.table-deployment/0.1\"},\"lifecycle\":{\"tables\":[]},\"operations\":{\"get\":{\"declaration\":{\"id\":\"get\",\"version\":\"umf.table-operation/0.1\"},\"entryDigest\":\"4916a94a9d6cfb680c552be9d1eadeaa484c5f36c4486d544e8bf321448b9897\",\"kind\":\"query\",\"shapes\":{\"fixed\":{\"dbapiParameterOrder\":[\"id\"],\"dbapiSql\":\"SELECT 1 WHERE $1\",\"nativeDescriptionSql\":\"SELECT 1\",\"obligations\":[],\"outputs\":[{\"name\":\"n\"}],\"parameterSources\":[{\"kind\":\"input\",\"name\":\"id\"}],\"programDigest\":\"0b160e643f03e9cd58be808be0fb88aa7a081096b93dd9496ed8e6d3d342a6c6\",\"result\":{\"kind\":\"one\",\"maxRows\":1},\"transport\":\"dbapi\",\"version\":\"weft.table-operation/0.1\"}}}}}},\"operationProfile\":\"weft.table-operation-module/0.2\",\"target\":{\"major\":18,\"profile\":\"postgresql18\"},\"version\":\"umf.prepared-tables/1\"}",
+    "trustedDigest": "6cc79598d57e191b2b20f599340d41978f093198251d07093d92c8364d02f00a",
+    "expect": {
+     "target": {
+      "profile": "postgresql18",
+      "major": 18
+     },
+     "operationProfile": "weft.table-operation-module/0.2"
+    },
+    "references": {
+     "app": {
+      "bundleDigest": "81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b",
+      "sourceDigest": "cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc",
+      "configurationDigest": "62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15"
+     }
+    }
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "PREPARED_TABLES_SHAPE",
+      "path": "/modules/app/readSets"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "version-artifact",
+   "operation": "preparedTables/admit",
+   "input": {
+    "artifact": "{\"artifactDigest\":\"1ea810e73df01a22200120433240f0a76a7ff2d36dcc4e2105d1fb44a0f5a314\",\"issuer\":{\"codegenResourceDigest\":\"454349e422f05297191ead13e21d3db520e5abef52055e4964b82fb213f593a1\",\"umfVersion\":\"0.10.24\",\"weftVersion\":\"0.4.59\"},\"modules\":{\"app\":{\"binding\":{\"modelJson\":\"{\\\"tables\\\":[]}\",\"modelSha256\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\",\"nativeLifecycle\":{\"configurationDigest\":\"62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15\",\"deploymentDigest\":\"81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b\",\"module\":\"app\",\"version\":\"umf.table-lifecycle/0.1\"},\"schema\":\"app\"},\"deployment\":{\"bundleDigest\":\"81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b\",\"canonicalization\":\"RFC8785\",\"configuration\":{\"schema\":\"app\"},\"configurationDigest\":\"62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15\",\"module\":\"app\",\"source\":{\"format\":\"json\",\"utf8\":\"{\\\"tables\\\":[]}\"},\"sourceDigest\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\",\"steps\":[],\"version\":\"umf.table-deployment/0.1\"},\"lifecycle\":{\"tables\":[]},\"operations\":{\"get\":{\"declaration\":{\"id\":\"get\",\"version\":\"umf.table-operation/0.1\"},\"entryDigest\":\"4916a94a9d6cfb680c552be9d1eadeaa484c5f36c4486d544e8bf321448b9897\",\"kind\":\"query\",\"shapes\":{\"fixed\":{\"dbapiParameterOrder\":[\"id\"],\"dbapiSql\":\"SELECT 1 WHERE $1\",\"nativeDescriptionSql\":\"SELECT 1\",\"obligations\":[],\"outputs\":[{\"name\":\"n\"}],\"parameterSources\":[{\"kind\":\"input\",\"name\":\"id\"}],\"programDigest\":\"0b160e643f03e9cd58be808be0fb88aa7a081096b93dd9496ed8e6d3d342a6c6\",\"result\":{\"kind\":\"one\",\"maxRows\":1},\"transport\":\"dbapi\",\"version\":\"weft.table-operation/0.1\"}}}},\"readSets\":{\"rs\":{\"declaration\":{\"id\":\"rs\"},\"entryDigest\":\"ed672755cf32587832414a523ed2b02c06bb61c4b139e75fda623ca364255e7a\",\"nodes\":{\"root\":{\"dbapiParameterOrder\":[\"id\"],\"dbapiSql\":\"SELECT 1 WHERE $1\",\"nativeDescriptionSql\":\"SELECT 1\",\"obligations\":[],\"outputs\":[{\"name\":\"n\"}],\"parameterSources\":[{\"kind\":\"input\",\"name\":\"id\"}],\"programDigest\":\"0b160e643f03e9cd58be808be0fb88aa7a081096b93dd9496ed8e6d3d342a6c6\",\"result\":{\"kind\":\"one\",\"maxRows\":1},\"transport\":\"dbapi\",\"version\":\"weft.table-operation/0.1\"}},\"sourceDigest\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\"}}}},\"operationProfile\":\"weft.table-operation-module/0.2\",\"target\":{\"major\":18,\"profile\":\"postgresql18\"},\"version\":\"umf.prepared-tables/2\"}",
+    "trustedDigest": "1ea810e73df01a22200120433240f0a76a7ff2d36dcc4e2105d1fb44a0f5a314",
+    "expect": {
+     "target": {
+      "profile": "postgresql18",
+      "major": 18
+     },
+     "operationProfile": "weft.table-operation-module/0.2"
+    },
+    "references": {
+     "app": {
+      "bundleDigest": "81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b",
+      "sourceDigest": "cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc",
+      "configurationDigest": "62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15"
+     }
+    }
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "PREPARED_TABLES_VERSION",
+      "path": "/version"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "version-operation-profile",
+   "operation": "preparedTables/admit",
+   "input": {
+    "artifact": "{\"artifactDigest\":\"8ecd395a0e34cb46419a88ecdb310308ada62efc8490f2b0631d1ee139aaf067\",\"issuer\":{\"codegenResourceDigest\":\"454349e422f05297191ead13e21d3db520e5abef52055e4964b82fb213f593a1\",\"umfVersion\":\"0.10.24\",\"weftVersion\":\"0.4.59\"},\"modules\":{\"app\":{\"binding\":{\"modelJson\":\"{\\\"tables\\\":[]}\",\"modelSha256\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\",\"nativeLifecycle\":{\"configurationDigest\":\"62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15\",\"deploymentDigest\":\"81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b\",\"module\":\"app\",\"version\":\"umf.table-lifecycle/0.1\"},\"schema\":\"app\"},\"deployment\":{\"bundleDigest\":\"81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b\",\"canonicalization\":\"RFC8785\",\"configuration\":{\"schema\":\"app\"},\"configurationDigest\":\"62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15\",\"module\":\"app\",\"source\":{\"format\":\"json\",\"utf8\":\"{\\\"tables\\\":[]}\"},\"sourceDigest\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\",\"steps\":[],\"version\":\"umf.table-deployment/0.1\"},\"lifecycle\":{\"tables\":[]},\"operations\":{\"get\":{\"declaration\":{\"id\":\"get\",\"version\":\"umf.table-operation/0.1\"},\"entryDigest\":\"4916a94a9d6cfb680c552be9d1eadeaa484c5f36c4486d544e8bf321448b9897\",\"kind\":\"query\",\"shapes\":{\"fixed\":{\"dbapiParameterOrder\":[\"id\"],\"dbapiSql\":\"SELECT 1 WHERE $1\",\"nativeDescriptionSql\":\"SELECT 1\",\"obligations\":[],\"outputs\":[{\"name\":\"n\"}],\"parameterSources\":[{\"kind\":\"input\",\"name\":\"id\"}],\"programDigest\":\"0b160e643f03e9cd58be808be0fb88aa7a081096b93dd9496ed8e6d3d342a6c6\",\"result\":{\"kind\":\"one\",\"maxRows\":1},\"transport\":\"dbapi\",\"version\":\"weft.table-operation/0.1\"}}}},\"readSets\":{\"rs\":{\"declaration\":{\"id\":\"rs\"},\"entryDigest\":\"ed672755cf32587832414a523ed2b02c06bb61c4b139e75fda623ca364255e7a\",\"nodes\":{\"root\":{\"dbapiParameterOrder\":[\"id\"],\"dbapiSql\":\"SELECT 1 WHERE $1\",\"nativeDescriptionSql\":\"SELECT 1\",\"obligations\":[],\"outputs\":[{\"name\":\"n\"}],\"parameterSources\":[{\"kind\":\"input\",\"name\":\"id\"}],\"programDigest\":\"0b160e643f03e9cd58be808be0fb88aa7a081096b93dd9496ed8e6d3d342a6c6\",\"result\":{\"kind\":\"one\",\"maxRows\":1},\"transport\":\"dbapi\",\"version\":\"weft.table-operation/0.1\"}},\"sourceDigest\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\"}}}},\"operationProfile\":\"weft.table-operation-module/9\",\"target\":{\"major\":18,\"profile\":\"postgresql18\"},\"version\":\"umf.prepared-tables/1\"}",
+    "trustedDigest": "8ecd395a0e34cb46419a88ecdb310308ada62efc8490f2b0631d1ee139aaf067",
+    "expect": {
+     "target": {
+      "profile": "postgresql18",
+      "major": 18
+     },
+     "operationProfile": "weft.table-operation-module/9"
+    },
+    "references": {
+     "app": {
+      "bundleDigest": "81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b",
+      "sourceDigest": "cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc",
+      "configurationDigest": "62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15"
+     }
+    }
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "PREPARED_TABLES_VERSION",
+      "path": "/operationProfile"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "version-program",
+   "operation": "preparedTables/admit",
+   "input": {
+    "artifact": "{\"artifactDigest\":\"e8ecfe236b6ba2f7456267ef3c78a14a970e3e5267ea9c08c08a9d6810a383a8\",\"issuer\":{\"codegenResourceDigest\":\"454349e422f05297191ead13e21d3db520e5abef52055e4964b82fb213f593a1\",\"umfVersion\":\"0.10.24\",\"weftVersion\":\"0.4.59\"},\"modules\":{\"app\":{\"binding\":{\"modelJson\":\"{\\\"tables\\\":[]}\",\"modelSha256\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\",\"nativeLifecycle\":{\"configurationDigest\":\"62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15\",\"deploymentDigest\":\"81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b\",\"module\":\"app\",\"version\":\"umf.table-lifecycle/0.1\"},\"schema\":\"app\"},\"deployment\":{\"bundleDigest\":\"81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b\",\"canonicalization\":\"RFC8785\",\"configuration\":{\"schema\":\"app\"},\"configurationDigest\":\"62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15\",\"module\":\"app\",\"source\":{\"format\":\"json\",\"utf8\":\"{\\\"tables\\\":[]}\"},\"sourceDigest\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\",\"steps\":[],\"version\":\"umf.table-deployment/0.1\"},\"lifecycle\":{\"tables\":[]},\"operations\":{\"get\":{\"declaration\":{\"id\":\"get\",\"version\":\"umf.table-operation/0.1\"},\"entryDigest\":\"79eb433afe4ef4175c610f45a561aed678fab9bfd1dc9f1cf526b044203c8286\",\"kind\":\"query\",\"shapes\":{\"fixed\":{\"dbapiParameterOrder\":[\"id\"],\"dbapiSql\":\"SELECT 1 WHERE $1\",\"nativeDescriptionSql\":\"SELECT 1\",\"obligations\":[],\"outputs\":[{\"name\":\"n\"}],\"parameterSources\":[{\"kind\":\"input\",\"name\":\"id\"}],\"programDigest\":\"402755d5446cd22ec9745bfd4d209aa3cf24edf4bfe81011a5af4ba3fbc662c7\",\"result\":{\"kind\":\"one\",\"maxRows\":1},\"transport\":\"dbapi\",\"version\":\"weft.table-operation/9\"}}}},\"readSets\":{\"rs\":{\"declaration\":{\"id\":\"rs\"},\"entryDigest\":\"ed672755cf32587832414a523ed2b02c06bb61c4b139e75fda623ca364255e7a\",\"nodes\":{\"root\":{\"dbapiParameterOrder\":[\"id\"],\"dbapiSql\":\"SELECT 1 WHERE $1\",\"nativeDescriptionSql\":\"SELECT 1\",\"obligations\":[],\"outputs\":[{\"name\":\"n\"}],\"parameterSources\":[{\"kind\":\"input\",\"name\":\"id\"}],\"programDigest\":\"0b160e643f03e9cd58be808be0fb88aa7a081096b93dd9496ed8e6d3d342a6c6\",\"result\":{\"kind\":\"one\",\"maxRows\":1},\"transport\":\"dbapi\",\"version\":\"weft.table-operation/0.1\"}},\"sourceDigest\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\"}}}},\"operationProfile\":\"weft.table-operation-module/0.2\",\"target\":{\"major\":18,\"profile\":\"postgresql18\"},\"version\":\"umf.prepared-tables/1\"}",
+    "trustedDigest": "e8ecfe236b6ba2f7456267ef3c78a14a970e3e5267ea9c08c08a9d6810a383a8",
+    "expect": {
+     "target": {
+      "profile": "postgresql18",
+      "major": 18
+     },
+     "operationProfile": "weft.table-operation-module/0.2"
+    },
+    "references": {
+     "app": {
+      "bundleDigest": "81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b",
+      "sourceDigest": "cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc",
+      "configurationDigest": "62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15"
+     }
+    }
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "PREPARED_TABLES_VERSION",
+      "path": "/modules/app/operations/get/shapes/fixed/version"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "version-deployment",
+   "operation": "preparedTables/admit",
+   "input": {
+    "artifact": "{\"artifactDigest\":\"59fbaa6807e8564c9c0ecd602140590c9d368688faf8a761ccadafdb28485132\",\"issuer\":{\"codegenResourceDigest\":\"454349e422f05297191ead13e21d3db520e5abef52055e4964b82fb213f593a1\",\"umfVersion\":\"0.10.24\",\"weftVersion\":\"0.4.59\"},\"modules\":{\"app\":{\"binding\":{\"modelJson\":\"{\\\"tables\\\":[]}\",\"modelSha256\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\",\"nativeLifecycle\":{\"configurationDigest\":\"62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15\",\"deploymentDigest\":\"81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b\",\"module\":\"app\",\"version\":\"umf.table-lifecycle/0.1\"},\"schema\":\"app\"},\"deployment\":{\"bundleDigest\":\"81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b\",\"canonicalization\":\"RFC8785\",\"configuration\":{\"schema\":\"app\"},\"configurationDigest\":\"62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15\",\"module\":\"app\",\"source\":{\"format\":\"json\",\"utf8\":\"{\\\"tables\\\":[]}\"},\"sourceDigest\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\",\"steps\":[],\"version\":\"umf.table-deployment/9\"},\"lifecycle\":{\"tables\":[]},\"operations\":{\"get\":{\"declaration\":{\"id\":\"get\",\"version\":\"umf.table-operation/0.1\"},\"entryDigest\":\"4916a94a9d6cfb680c552be9d1eadeaa484c5f36c4486d544e8bf321448b9897\",\"kind\":\"query\",\"shapes\":{\"fixed\":{\"dbapiParameterOrder\":[\"id\"],\"dbapiSql\":\"SELECT 1 WHERE $1\",\"nativeDescriptionSql\":\"SELECT 1\",\"obligations\":[],\"outputs\":[{\"name\":\"n\"}],\"parameterSources\":[{\"kind\":\"input\",\"name\":\"id\"}],\"programDigest\":\"0b160e643f03e9cd58be808be0fb88aa7a081096b93dd9496ed8e6d3d342a6c6\",\"result\":{\"kind\":\"one\",\"maxRows\":1},\"transport\":\"dbapi\",\"version\":\"weft.table-operation/0.1\"}}}},\"readSets\":{\"rs\":{\"declaration\":{\"id\":\"rs\"},\"entryDigest\":\"ed672755cf32587832414a523ed2b02c06bb61c4b139e75fda623ca364255e7a\",\"nodes\":{\"root\":{\"dbapiParameterOrder\":[\"id\"],\"dbapiSql\":\"SELECT 1 WHERE $1\",\"nativeDescriptionSql\":\"SELECT 1\",\"obligations\":[],\"outputs\":[{\"name\":\"n\"}],\"parameterSources\":[{\"kind\":\"input\",\"name\":\"id\"}],\"programDigest\":\"0b160e643f03e9cd58be808be0fb88aa7a081096b93dd9496ed8e6d3d342a6c6\",\"result\":{\"kind\":\"one\",\"maxRows\":1},\"transport\":\"dbapi\",\"version\":\"weft.table-operation/0.1\"}},\"sourceDigest\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\"}}}},\"operationProfile\":\"weft.table-operation-module/0.2\",\"target\":{\"major\":18,\"profile\":\"postgresql18\"},\"version\":\"umf.prepared-tables/1\"}",
+    "trustedDigest": "59fbaa6807e8564c9c0ecd602140590c9d368688faf8a761ccadafdb28485132",
+    "expect": {
+     "target": {
+      "profile": "postgresql18",
+      "major": 18
+     },
+     "operationProfile": "weft.table-operation-module/0.2"
+    },
+    "references": {
+     "app": {
+      "bundleDigest": "81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b",
+      "sourceDigest": "cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc",
+      "configurationDigest": "62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15"
+     }
+    }
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "PREPARED_TABLES_VERSION",
+      "path": "/modules/app/deployment/version"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "digest-pin-differs",
+   "operation": "preparedTables/admit",
+   "input": {
+    "artifact": "{\"artifactDigest\":\"b8964d46808bd8d893f032cf29565e95235cfe8b81a491545a1ff06be140ec40\",\"issuer\":{\"codegenResourceDigest\":\"454349e422f05297191ead13e21d3db520e5abef52055e4964b82fb213f593a1\",\"umfVersion\":\"0.10.24\",\"weftVersion\":\"0.4.59\"},\"modules\":{\"app\":{\"binding\":{\"modelJson\":\"{\\\"tables\\\":[]}\",\"modelSha256\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\",\"nativeLifecycle\":{\"configurationDigest\":\"62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15\",\"deploymentDigest\":\"81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b\",\"module\":\"app\",\"version\":\"umf.table-lifecycle/0.1\"},\"schema\":\"app\"},\"deployment\":{\"bundleDigest\":\"81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b\",\"canonicalization\":\"RFC8785\",\"configuration\":{\"schema\":\"app\"},\"configurationDigest\":\"62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15\",\"module\":\"app\",\"source\":{\"format\":\"json\",\"utf8\":\"{\\\"tables\\\":[]}\"},\"sourceDigest\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\",\"steps\":[],\"version\":\"umf.table-deployment/0.1\"},\"lifecycle\":{\"tables\":[]},\"operations\":{\"get\":{\"declaration\":{\"id\":\"get\",\"version\":\"umf.table-operation/0.1\"},\"entryDigest\":\"4916a94a9d6cfb680c552be9d1eadeaa484c5f36c4486d544e8bf321448b9897\",\"kind\":\"query\",\"shapes\":{\"fixed\":{\"dbapiParameterOrder\":[\"id\"],\"dbapiSql\":\"SELECT 1 WHERE $1\",\"nativeDescriptionSql\":\"SELECT 1\",\"obligations\":[],\"outputs\":[{\"name\":\"n\"}],\"parameterSources\":[{\"kind\":\"input\",\"name\":\"id\"}],\"programDigest\":\"0b160e643f03e9cd58be808be0fb88aa7a081096b93dd9496ed8e6d3d342a6c6\",\"result\":{\"kind\":\"one\",\"maxRows\":1},\"transport\":\"dbapi\",\"version\":\"weft.table-operation/0.1\"}}}},\"readSets\":{\"rs\":{\"declaration\":{\"id\":\"rs\"},\"entryDigest\":\"ed672755cf32587832414a523ed2b02c06bb61c4b139e75fda623ca364255e7a\",\"nodes\":{\"root\":{\"dbapiParameterOrder\":[\"id\"],\"dbapiSql\":\"SELECT 1 WHERE $1\",\"nativeDescriptionSql\":\"SELECT 1\",\"obligations\":[],\"outputs\":[{\"name\":\"n\"}],\"parameterSources\":[{\"kind\":\"input\",\"name\":\"id\"}],\"programDigest\":\"0b160e643f03e9cd58be808be0fb88aa7a081096b93dd9496ed8e6d3d342a6c6\",\"result\":{\"kind\":\"one\",\"maxRows\":1},\"transport\":\"dbapi\",\"version\":\"weft.table-operation/0.1\"}},\"sourceDigest\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\"}}}},\"operationProfile\":\"weft.table-operation-module/0.2\",\"target\":{\"major\":18,\"profile\":\"postgresql18\"},\"version\":\"umf.prepared-tables/1\"}",
+    "trustedDigest": "d9298a10d1b0735837dc4bd85dac641b0f3cef27a47e5d53a54f2f3f5b2fcffa",
+    "expect": {
+     "target": {
+      "profile": "postgresql18",
+      "major": 18
+     },
+     "operationProfile": "weft.table-operation-module/0.2"
+    },
+    "references": {
+     "app": {
+      "bundleDigest": "81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b",
+      "sourceDigest": "cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc",
+      "configurationDigest": "62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15"
+     }
+    }
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "PREPARED_TABLES_DIGEST",
+      "path": "/artifactDigest"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "digest-artifact-recompute",
+   "operation": "preparedTables/admit",
+   "input": {
+    "artifact": "{\"artifactDigest\":\"b8964d46808bd8d893f032cf29565e95235cfe8b81a491545a1ff06be140ec40\",\"issuer\":{\"codegenResourceDigest\":\"454349e422f05297191ead13e21d3db520e5abef52055e4964b82fb213f593a1\",\"umfVersion\":\"0.0.0\",\"weftVersion\":\"0.4.59\"},\"modules\":{\"app\":{\"binding\":{\"modelJson\":\"{\\\"tables\\\":[]}\",\"modelSha256\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\",\"nativeLifecycle\":{\"configurationDigest\":\"62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15\",\"deploymentDigest\":\"81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b\",\"module\":\"app\",\"version\":\"umf.table-lifecycle/0.1\"},\"schema\":\"app\"},\"deployment\":{\"bundleDigest\":\"81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b\",\"canonicalization\":\"RFC8785\",\"configuration\":{\"schema\":\"app\"},\"configurationDigest\":\"62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15\",\"module\":\"app\",\"source\":{\"format\":\"json\",\"utf8\":\"{\\\"tables\\\":[]}\"},\"sourceDigest\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\",\"steps\":[],\"version\":\"umf.table-deployment/0.1\"},\"lifecycle\":{\"tables\":[]},\"operations\":{\"get\":{\"declaration\":{\"id\":\"get\",\"version\":\"umf.table-operation/0.1\"},\"entryDigest\":\"4916a94a9d6cfb680c552be9d1eadeaa484c5f36c4486d544e8bf321448b9897\",\"kind\":\"query\",\"shapes\":{\"fixed\":{\"dbapiParameterOrder\":[\"id\"],\"dbapiSql\":\"SELECT 1 WHERE $1\",\"nativeDescriptionSql\":\"SELECT 1\",\"obligations\":[],\"outputs\":[{\"name\":\"n\"}],\"parameterSources\":[{\"kind\":\"input\",\"name\":\"id\"}],\"programDigest\":\"0b160e643f03e9cd58be808be0fb88aa7a081096b93dd9496ed8e6d3d342a6c6\",\"result\":{\"kind\":\"one\",\"maxRows\":1},\"transport\":\"dbapi\",\"version\":\"weft.table-operation/0.1\"}}}},\"readSets\":{\"rs\":{\"declaration\":{\"id\":\"rs\"},\"entryDigest\":\"ed672755cf32587832414a523ed2b02c06bb61c4b139e75fda623ca364255e7a\",\"nodes\":{\"root\":{\"dbapiParameterOrder\":[\"id\"],\"dbapiSql\":\"SELECT 1 WHERE $1\",\"nativeDescriptionSql\":\"SELECT 1\",\"obligations\":[],\"outputs\":[{\"name\":\"n\"}],\"parameterSources\":[{\"kind\":\"input\",\"name\":\"id\"}],\"programDigest\":\"0b160e643f03e9cd58be808be0fb88aa7a081096b93dd9496ed8e6d3d342a6c6\",\"result\":{\"kind\":\"one\",\"maxRows\":1},\"transport\":\"dbapi\",\"version\":\"weft.table-operation/0.1\"}},\"sourceDigest\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\"}}}},\"operationProfile\":\"weft.table-operation-module/0.2\",\"target\":{\"major\":18,\"profile\":\"postgresql18\"},\"version\":\"umf.prepared-tables/1\"}",
+    "trustedDigest": "b8964d46808bd8d893f032cf29565e95235cfe8b81a491545a1ff06be140ec40",
+    "expect": {
+     "target": {
+      "profile": "postgresql18",
+      "major": 18
+     },
+     "operationProfile": "weft.table-operation-module/0.2"
+    },
+    "references": {
+     "app": {
+      "bundleDigest": "81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b",
+      "sourceDigest": "cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc",
+      "configurationDigest": "62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15"
+     }
+    }
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "PREPARED_TABLES_DIGEST",
+      "path": "/artifactDigest"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "digest-bundle",
+   "operation": "preparedTables/admit",
+   "input": {
+    "artifact": "{\"artifactDigest\":\"3dfd59185e6522c42800555fce64abe85fe9a3c1a30de5288b18f9f3a4b37999\",\"issuer\":{\"codegenResourceDigest\":\"454349e422f05297191ead13e21d3db520e5abef52055e4964b82fb213f593a1\",\"umfVersion\":\"0.10.24\",\"weftVersion\":\"0.4.59\"},\"modules\":{\"app\":{\"binding\":{\"modelJson\":\"{\\\"tables\\\":[]}\",\"modelSha256\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\",\"nativeLifecycle\":{\"configurationDigest\":\"62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15\",\"deploymentDigest\":\"81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b\",\"module\":\"app\",\"version\":\"umf.table-lifecycle/0.1\"},\"schema\":\"app\"},\"deployment\":{\"bundleDigest\":\"81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b\",\"canonicalization\":\"RFC8785\",\"configuration\":{\"schema\":\"app\"},\"configurationDigest\":\"62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15\",\"module\":\"other\",\"source\":{\"format\":\"json\",\"utf8\":\"{\\\"tables\\\":[]}\"},\"sourceDigest\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\",\"steps\":[],\"version\":\"umf.table-deployment/0.1\"},\"lifecycle\":{\"tables\":[]},\"operations\":{\"get\":{\"declaration\":{\"id\":\"get\",\"version\":\"umf.table-operation/0.1\"},\"entryDigest\":\"4916a94a9d6cfb680c552be9d1eadeaa484c5f36c4486d544e8bf321448b9897\",\"kind\":\"query\",\"shapes\":{\"fixed\":{\"dbapiParameterOrder\":[\"id\"],\"dbapiSql\":\"SELECT 1 WHERE $1\",\"nativeDescriptionSql\":\"SELECT 1\",\"obligations\":[],\"outputs\":[{\"name\":\"n\"}],\"parameterSources\":[{\"kind\":\"input\",\"name\":\"id\"}],\"programDigest\":\"0b160e643f03e9cd58be808be0fb88aa7a081096b93dd9496ed8e6d3d342a6c6\",\"result\":{\"kind\":\"one\",\"maxRows\":1},\"transport\":\"dbapi\",\"version\":\"weft.table-operation/0.1\"}}}},\"readSets\":{\"rs\":{\"declaration\":{\"id\":\"rs\"},\"entryDigest\":\"ed672755cf32587832414a523ed2b02c06bb61c4b139e75fda623ca364255e7a\",\"nodes\":{\"root\":{\"dbapiParameterOrder\":[\"id\"],\"dbapiSql\":\"SELECT 1 WHERE $1\",\"nativeDescriptionSql\":\"SELECT 1\",\"obligations\":[],\"outputs\":[{\"name\":\"n\"}],\"parameterSources\":[{\"kind\":\"input\",\"name\":\"id\"}],\"programDigest\":\"0b160e643f03e9cd58be808be0fb88aa7a081096b93dd9496ed8e6d3d342a6c6\",\"result\":{\"kind\":\"one\",\"maxRows\":1},\"transport\":\"dbapi\",\"version\":\"weft.table-operation/0.1\"}},\"sourceDigest\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\"}}}},\"operationProfile\":\"weft.table-operation-module/0.2\",\"target\":{\"major\":18,\"profile\":\"postgresql18\"},\"version\":\"umf.prepared-tables/1\"}",
+    "trustedDigest": "3dfd59185e6522c42800555fce64abe85fe9a3c1a30de5288b18f9f3a4b37999",
+    "expect": {
+     "target": {
+      "profile": "postgresql18",
+      "major": 18
+     },
+     "operationProfile": "weft.table-operation-module/0.2"
+    },
+    "references": {
+     "app": {
+      "bundleDigest": "81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b",
+      "sourceDigest": "cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc",
+      "configurationDigest": "62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15"
+     }
+    }
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "PREPARED_TABLES_DIGEST",
+      "path": "/modules/app/deployment/bundleDigest"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "digest-source",
+   "operation": "preparedTables/admit",
+   "input": {
+    "artifact": "{\"artifactDigest\":\"6fb7cc026ddbcb87e7c1fb00412e2094efead8c0e84bdabd6c0d67d799d6364c\",\"issuer\":{\"codegenResourceDigest\":\"454349e422f05297191ead13e21d3db520e5abef52055e4964b82fb213f593a1\",\"umfVersion\":\"0.10.24\",\"weftVersion\":\"0.4.59\"},\"modules\":{\"app\":{\"binding\":{\"modelJson\":\"{\\\"tables\\\":[]}\",\"modelSha256\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\",\"nativeLifecycle\":{\"configurationDigest\":\"62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15\",\"deploymentDigest\":\"81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b\",\"module\":\"app\",\"version\":\"umf.table-lifecycle/0.1\"},\"schema\":\"app\"},\"deployment\":{\"bundleDigest\":\"a6385662e51c98551fb55b882400613826c05e70c013de69f32ca4966d26ca81\",\"canonicalization\":\"RFC8785\",\"configuration\":{\"schema\":\"app\"},\"configurationDigest\":\"62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15\",\"module\":\"app\",\"source\":{\"format\":\"json\",\"utf8\":\"{\\\"tables\\\":[1]}\"},\"sourceDigest\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\",\"steps\":[],\"version\":\"umf.table-deployment/0.1\"},\"lifecycle\":{\"tables\":[]},\"operations\":{\"get\":{\"declaration\":{\"id\":\"get\",\"version\":\"umf.table-operation/0.1\"},\"entryDigest\":\"4916a94a9d6cfb680c552be9d1eadeaa484c5f36c4486d544e8bf321448b9897\",\"kind\":\"query\",\"shapes\":{\"fixed\":{\"dbapiParameterOrder\":[\"id\"],\"dbapiSql\":\"SELECT 1 WHERE $1\",\"nativeDescriptionSql\":\"SELECT 1\",\"obligations\":[],\"outputs\":[{\"name\":\"n\"}],\"parameterSources\":[{\"kind\":\"input\",\"name\":\"id\"}],\"programDigest\":\"0b160e643f03e9cd58be808be0fb88aa7a081096b93dd9496ed8e6d3d342a6c6\",\"result\":{\"kind\":\"one\",\"maxRows\":1},\"transport\":\"dbapi\",\"version\":\"weft.table-operation/0.1\"}}}},\"readSets\":{\"rs\":{\"declaration\":{\"id\":\"rs\"},\"entryDigest\":\"ed672755cf32587832414a523ed2b02c06bb61c4b139e75fda623ca364255e7a\",\"nodes\":{\"root\":{\"dbapiParameterOrder\":[\"id\"],\"dbapiSql\":\"SELECT 1 WHERE $1\",\"nativeDescriptionSql\":\"SELECT 1\",\"obligations\":[],\"outputs\":[{\"name\":\"n\"}],\"parameterSources\":[{\"kind\":\"input\",\"name\":\"id\"}],\"programDigest\":\"0b160e643f03e9cd58be808be0fb88aa7a081096b93dd9496ed8e6d3d342a6c6\",\"result\":{\"kind\":\"one\",\"maxRows\":1},\"transport\":\"dbapi\",\"version\":\"weft.table-operation/0.1\"}},\"sourceDigest\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\"}}}},\"operationProfile\":\"weft.table-operation-module/0.2\",\"target\":{\"major\":18,\"profile\":\"postgresql18\"},\"version\":\"umf.prepared-tables/1\"}",
+    "trustedDigest": "6fb7cc026ddbcb87e7c1fb00412e2094efead8c0e84bdabd6c0d67d799d6364c",
+    "expect": {
+     "target": {
+      "profile": "postgresql18",
+      "major": 18
+     },
+     "operationProfile": "weft.table-operation-module/0.2"
+    },
+    "references": {
+     "app": {
+      "bundleDigest": "81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b",
+      "sourceDigest": "cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc",
+      "configurationDigest": "62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15"
+     }
+    }
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "PREPARED_TABLES_DIGEST",
+      "path": "/modules/app/deployment/sourceDigest"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "digest-configuration",
+   "operation": "preparedTables/admit",
+   "input": {
+    "artifact": "{\"artifactDigest\":\"90d9dad427231aced613f39cb34b4cb87a1a69a11c4210abc0a0ac51c2575b50\",\"issuer\":{\"codegenResourceDigest\":\"454349e422f05297191ead13e21d3db520e5abef52055e4964b82fb213f593a1\",\"umfVersion\":\"0.10.24\",\"weftVersion\":\"0.4.59\"},\"modules\":{\"app\":{\"binding\":{\"modelJson\":\"{\\\"tables\\\":[]}\",\"modelSha256\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\",\"nativeLifecycle\":{\"configurationDigest\":\"62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15\",\"deploymentDigest\":\"81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b\",\"module\":\"app\",\"version\":\"umf.table-lifecycle/0.1\"},\"schema\":\"app\"},\"deployment\":{\"bundleDigest\":\"7aa8ee5a3b9e93cd6aab2715c43841531dffc513956552aa6e560058121137ea\",\"canonicalization\":\"RFC8785\",\"configuration\":{\"schema\":\"x\"},\"configurationDigest\":\"62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15\",\"module\":\"app\",\"source\":{\"format\":\"json\",\"utf8\":\"{\\\"tables\\\":[]}\"},\"sourceDigest\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\",\"steps\":[],\"version\":\"umf.table-deployment/0.1\"},\"lifecycle\":{\"tables\":[]},\"operations\":{\"get\":{\"declaration\":{\"id\":\"get\",\"version\":\"umf.table-operation/0.1\"},\"entryDigest\":\"4916a94a9d6cfb680c552be9d1eadeaa484c5f36c4486d544e8bf321448b9897\",\"kind\":\"query\",\"shapes\":{\"fixed\":{\"dbapiParameterOrder\":[\"id\"],\"dbapiSql\":\"SELECT 1 WHERE $1\",\"nativeDescriptionSql\":\"SELECT 1\",\"obligations\":[],\"outputs\":[{\"name\":\"n\"}],\"parameterSources\":[{\"kind\":\"input\",\"name\":\"id\"}],\"programDigest\":\"0b160e643f03e9cd58be808be0fb88aa7a081096b93dd9496ed8e6d3d342a6c6\",\"result\":{\"kind\":\"one\",\"maxRows\":1},\"transport\":\"dbapi\",\"version\":\"weft.table-operation/0.1\"}}}},\"readSets\":{\"rs\":{\"declaration\":{\"id\":\"rs\"},\"entryDigest\":\"ed672755cf32587832414a523ed2b02c06bb61c4b139e75fda623ca364255e7a\",\"nodes\":{\"root\":{\"dbapiParameterOrder\":[\"id\"],\"dbapiSql\":\"SELECT 1 WHERE $1\",\"nativeDescriptionSql\":\"SELECT 1\",\"obligations\":[],\"outputs\":[{\"name\":\"n\"}],\"parameterSources\":[{\"kind\":\"input\",\"name\":\"id\"}],\"programDigest\":\"0b160e643f03e9cd58be808be0fb88aa7a081096b93dd9496ed8e6d3d342a6c6\",\"result\":{\"kind\":\"one\",\"maxRows\":1},\"transport\":\"dbapi\",\"version\":\"weft.table-operation/0.1\"}},\"sourceDigest\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\"}}}},\"operationProfile\":\"weft.table-operation-module/0.2\",\"target\":{\"major\":18,\"profile\":\"postgresql18\"},\"version\":\"umf.prepared-tables/1\"}",
+    "trustedDigest": "90d9dad427231aced613f39cb34b4cb87a1a69a11c4210abc0a0ac51c2575b50",
+    "expect": {
+     "target": {
+      "profile": "postgresql18",
+      "major": 18
+     },
+     "operationProfile": "weft.table-operation-module/0.2"
+    },
+    "references": {
+     "app": {
+      "bundleDigest": "81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b",
+      "sourceDigest": "cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc",
+      "configurationDigest": "62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15"
+     }
+    }
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "PREPARED_TABLES_DIGEST",
+      "path": "/modules/app/deployment/configurationDigest"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "digest-binding",
+   "operation": "preparedTables/admit",
+   "input": {
+    "artifact": "{\"artifactDigest\":\"5e633da05cc72197a20eead1ee49fb8d0d5e9713917f2bc72358ca18eb263d66\",\"issuer\":{\"codegenResourceDigest\":\"454349e422f05297191ead13e21d3db520e5abef52055e4964b82fb213f593a1\",\"umfVersion\":\"0.10.24\",\"weftVersion\":\"0.4.59\"},\"modules\":{\"app\":{\"binding\":{\"modelJson\":\"{}\",\"modelSha256\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\",\"nativeLifecycle\":{\"configurationDigest\":\"62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15\",\"deploymentDigest\":\"81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b\",\"module\":\"app\",\"version\":\"umf.table-lifecycle/0.1\"},\"schema\":\"app\"},\"deployment\":{\"bundleDigest\":\"81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b\",\"canonicalization\":\"RFC8785\",\"configuration\":{\"schema\":\"app\"},\"configurationDigest\":\"62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15\",\"module\":\"app\",\"source\":{\"format\":\"json\",\"utf8\":\"{\\\"tables\\\":[]}\"},\"sourceDigest\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\",\"steps\":[],\"version\":\"umf.table-deployment/0.1\"},\"lifecycle\":{\"tables\":[]},\"operations\":{\"get\":{\"declaration\":{\"id\":\"get\",\"version\":\"umf.table-operation/0.1\"},\"entryDigest\":\"4916a94a9d6cfb680c552be9d1eadeaa484c5f36c4486d544e8bf321448b9897\",\"kind\":\"query\",\"shapes\":{\"fixed\":{\"dbapiParameterOrder\":[\"id\"],\"dbapiSql\":\"SELECT 1 WHERE $1\",\"nativeDescriptionSql\":\"SELECT 1\",\"obligations\":[],\"outputs\":[{\"name\":\"n\"}],\"parameterSources\":[{\"kind\":\"input\",\"name\":\"id\"}],\"programDigest\":\"0b160e643f03e9cd58be808be0fb88aa7a081096b93dd9496ed8e6d3d342a6c6\",\"result\":{\"kind\":\"one\",\"maxRows\":1},\"transport\":\"dbapi\",\"version\":\"weft.table-operation/0.1\"}}}},\"readSets\":{\"rs\":{\"declaration\":{\"id\":\"rs\"},\"entryDigest\":\"ed672755cf32587832414a523ed2b02c06bb61c4b139e75fda623ca364255e7a\",\"nodes\":{\"root\":{\"dbapiParameterOrder\":[\"id\"],\"dbapiSql\":\"SELECT 1 WHERE $1\",\"nativeDescriptionSql\":\"SELECT 1\",\"obligations\":[],\"outputs\":[{\"name\":\"n\"}],\"parameterSources\":[{\"kind\":\"input\",\"name\":\"id\"}],\"programDigest\":\"0b160e643f03e9cd58be808be0fb88aa7a081096b93dd9496ed8e6d3d342a6c6\",\"result\":{\"kind\":\"one\",\"maxRows\":1},\"transport\":\"dbapi\",\"version\":\"weft.table-operation/0.1\"}},\"sourceDigest\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\"}}}},\"operationProfile\":\"weft.table-operation-module/0.2\",\"target\":{\"major\":18,\"profile\":\"postgresql18\"},\"version\":\"umf.prepared-tables/1\"}",
+    "trustedDigest": "5e633da05cc72197a20eead1ee49fb8d0d5e9713917f2bc72358ca18eb263d66",
+    "expect": {
+     "target": {
+      "profile": "postgresql18",
+      "major": 18
+     },
+     "operationProfile": "weft.table-operation-module/0.2"
+    },
+    "references": {
+     "app": {
+      "bundleDigest": "81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b",
+      "sourceDigest": "cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc",
+      "configurationDigest": "62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15"
+     }
+    }
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "PREPARED_TABLES_DIGEST",
+      "path": "/modules/app/binding"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "digest-entry",
+   "operation": "preparedTables/admit",
+   "input": {
+    "artifact": "{\"artifactDigest\":\"02c2a9cb9a61fe9c3b4866608c61d3d916e33b733234acef0beea43b5d1c27c9\",\"issuer\":{\"codegenResourceDigest\":\"454349e422f05297191ead13e21d3db520e5abef52055e4964b82fb213f593a1\",\"umfVersion\":\"0.10.24\",\"weftVersion\":\"0.4.59\"},\"modules\":{\"app\":{\"binding\":{\"modelJson\":\"{\\\"tables\\\":[]}\",\"modelSha256\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\",\"nativeLifecycle\":{\"configurationDigest\":\"62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15\",\"deploymentDigest\":\"81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b\",\"module\":\"app\",\"version\":\"umf.table-lifecycle/0.1\"},\"schema\":\"app\"},\"deployment\":{\"bundleDigest\":\"81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b\",\"canonicalization\":\"RFC8785\",\"configuration\":{\"schema\":\"app\"},\"configurationDigest\":\"62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15\",\"module\":\"app\",\"source\":{\"format\":\"json\",\"utf8\":\"{\\\"tables\\\":[]}\"},\"sourceDigest\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\",\"steps\":[],\"version\":\"umf.table-deployment/0.1\"},\"lifecycle\":{\"tables\":[]},\"operations\":{\"get\":{\"declaration\":{\"id\":\"get\",\"version\":\"umf.table-operation/0.1\"},\"entryDigest\":\"4916a94a9d6cfb680c552be9d1eadeaa484c5f36c4486d544e8bf321448b9897\",\"kind\":\"read\",\"shapes\":{\"fixed\":{\"dbapiParameterOrder\":[\"id\"],\"dbapiSql\":\"SELECT 1 WHERE $1\",\"nativeDescriptionSql\":\"SELECT 1\",\"obligations\":[],\"outputs\":[{\"name\":\"n\"}],\"parameterSources\":[{\"kind\":\"input\",\"name\":\"id\"}],\"programDigest\":\"0b160e643f03e9cd58be808be0fb88aa7a081096b93dd9496ed8e6d3d342a6c6\",\"result\":{\"kind\":\"one\",\"maxRows\":1},\"transport\":\"dbapi\",\"version\":\"weft.table-operation/0.1\"}}}},\"readSets\":{\"rs\":{\"declaration\":{\"id\":\"rs\"},\"entryDigest\":\"ed672755cf32587832414a523ed2b02c06bb61c4b139e75fda623ca364255e7a\",\"nodes\":{\"root\":{\"dbapiParameterOrder\":[\"id\"],\"dbapiSql\":\"SELECT 1 WHERE $1\",\"nativeDescriptionSql\":\"SELECT 1\",\"obligations\":[],\"outputs\":[{\"name\":\"n\"}],\"parameterSources\":[{\"kind\":\"input\",\"name\":\"id\"}],\"programDigest\":\"0b160e643f03e9cd58be808be0fb88aa7a081096b93dd9496ed8e6d3d342a6c6\",\"result\":{\"kind\":\"one\",\"maxRows\":1},\"transport\":\"dbapi\",\"version\":\"weft.table-operation/0.1\"}},\"sourceDigest\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\"}}}},\"operationProfile\":\"weft.table-operation-module/0.2\",\"target\":{\"major\":18,\"profile\":\"postgresql18\"},\"version\":\"umf.prepared-tables/1\"}",
+    "trustedDigest": "02c2a9cb9a61fe9c3b4866608c61d3d916e33b733234acef0beea43b5d1c27c9",
+    "expect": {
+     "target": {
+      "profile": "postgresql18",
+      "major": 18
+     },
+     "operationProfile": "weft.table-operation-module/0.2"
+    },
+    "references": {
+     "app": {
+      "bundleDigest": "81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b",
+      "sourceDigest": "cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc",
+      "configurationDigest": "62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15"
+     }
+    }
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "PREPARED_TABLES_DIGEST",
+      "path": "/modules/app/operations/get/entryDigest"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "digest-program",
+   "operation": "preparedTables/admit",
+   "input": {
+    "artifact": "{\"artifactDigest\":\"d7c6761d77e0a4d6eee82e2efb599b0c43315820e4291312036284fe67794ee1\",\"issuer\":{\"codegenResourceDigest\":\"454349e422f05297191ead13e21d3db520e5abef52055e4964b82fb213f593a1\",\"umfVersion\":\"0.10.24\",\"weftVersion\":\"0.4.59\"},\"modules\":{\"app\":{\"binding\":{\"modelJson\":\"{\\\"tables\\\":[]}\",\"modelSha256\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\",\"nativeLifecycle\":{\"configurationDigest\":\"62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15\",\"deploymentDigest\":\"81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b\",\"module\":\"app\",\"version\":\"umf.table-lifecycle/0.1\"},\"schema\":\"app\"},\"deployment\":{\"bundleDigest\":\"81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b\",\"canonicalization\":\"RFC8785\",\"configuration\":{\"schema\":\"app\"},\"configurationDigest\":\"62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15\",\"module\":\"app\",\"source\":{\"format\":\"json\",\"utf8\":\"{\\\"tables\\\":[]}\"},\"sourceDigest\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\",\"steps\":[],\"version\":\"umf.table-deployment/0.1\"},\"lifecycle\":{\"tables\":[]},\"operations\":{\"get\":{\"declaration\":{\"id\":\"get\",\"version\":\"umf.table-operation/0.1\"},\"entryDigest\":\"781193050a9714c3aabfa57a8da9ce52301c87c84093d238d6e129f96ab60ab5\",\"kind\":\"query\",\"shapes\":{\"fixed\":{\"dbapiParameterOrder\":[\"id\"],\"dbapiSql\":\"SELECT 2\",\"nativeDescriptionSql\":\"SELECT 1\",\"obligations\":[],\"outputs\":[{\"name\":\"n\"}],\"parameterSources\":[{\"kind\":\"input\",\"name\":\"id\"}],\"programDigest\":\"0b160e643f03e9cd58be808be0fb88aa7a081096b93dd9496ed8e6d3d342a6c6\",\"result\":{\"kind\":\"one\",\"maxRows\":1},\"transport\":\"dbapi\",\"version\":\"weft.table-operation/0.1\"}}}},\"readSets\":{\"rs\":{\"declaration\":{\"id\":\"rs\"},\"entryDigest\":\"ed672755cf32587832414a523ed2b02c06bb61c4b139e75fda623ca364255e7a\",\"nodes\":{\"root\":{\"dbapiParameterOrder\":[\"id\"],\"dbapiSql\":\"SELECT 1 WHERE $1\",\"nativeDescriptionSql\":\"SELECT 1\",\"obligations\":[],\"outputs\":[{\"name\":\"n\"}],\"parameterSources\":[{\"kind\":\"input\",\"name\":\"id\"}],\"programDigest\":\"0b160e643f03e9cd58be808be0fb88aa7a081096b93dd9496ed8e6d3d342a6c6\",\"result\":{\"kind\":\"one\",\"maxRows\":1},\"transport\":\"dbapi\",\"version\":\"weft.table-operation/0.1\"}},\"sourceDigest\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\"}}}},\"operationProfile\":\"weft.table-operation-module/0.2\",\"target\":{\"major\":18,\"profile\":\"postgresql18\"},\"version\":\"umf.prepared-tables/1\"}",
+    "trustedDigest": "d7c6761d77e0a4d6eee82e2efb599b0c43315820e4291312036284fe67794ee1",
+    "expect": {
+     "target": {
+      "profile": "postgresql18",
+      "major": 18
+     },
+     "operationProfile": "weft.table-operation-module/0.2"
+    },
+    "references": {
+     "app": {
+      "bundleDigest": "81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b",
+      "sourceDigest": "cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc",
+      "configurationDigest": "62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15"
+     }
+    }
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "PREPARED_TABLES_DIGEST",
+      "path": "/modules/app/operations/get/shapes/fixed/programDigest"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "profile-target",
+   "operation": "preparedTables/admit",
+   "input": {
+    "artifact": "{\"artifactDigest\":\"b8964d46808bd8d893f032cf29565e95235cfe8b81a491545a1ff06be140ec40\",\"issuer\":{\"codegenResourceDigest\":\"454349e422f05297191ead13e21d3db520e5abef52055e4964b82fb213f593a1\",\"umfVersion\":\"0.10.24\",\"weftVersion\":\"0.4.59\"},\"modules\":{\"app\":{\"binding\":{\"modelJson\":\"{\\\"tables\\\":[]}\",\"modelSha256\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\",\"nativeLifecycle\":{\"configurationDigest\":\"62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15\",\"deploymentDigest\":\"81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b\",\"module\":\"app\",\"version\":\"umf.table-lifecycle/0.1\"},\"schema\":\"app\"},\"deployment\":{\"bundleDigest\":\"81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b\",\"canonicalization\":\"RFC8785\",\"configuration\":{\"schema\":\"app\"},\"configurationDigest\":\"62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15\",\"module\":\"app\",\"source\":{\"format\":\"json\",\"utf8\":\"{\\\"tables\\\":[]}\"},\"sourceDigest\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\",\"steps\":[],\"version\":\"umf.table-deployment/0.1\"},\"lifecycle\":{\"tables\":[]},\"operations\":{\"get\":{\"declaration\":{\"id\":\"get\",\"version\":\"umf.table-operation/0.1\"},\"entryDigest\":\"4916a94a9d6cfb680c552be9d1eadeaa484c5f36c4486d544e8bf321448b9897\",\"kind\":\"query\",\"shapes\":{\"fixed\":{\"dbapiParameterOrder\":[\"id\"],\"dbapiSql\":\"SELECT 1 WHERE $1\",\"nativeDescriptionSql\":\"SELECT 1\",\"obligations\":[],\"outputs\":[{\"name\":\"n\"}],\"parameterSources\":[{\"kind\":\"input\",\"name\":\"id\"}],\"programDigest\":\"0b160e643f03e9cd58be808be0fb88aa7a081096b93dd9496ed8e6d3d342a6c6\",\"result\":{\"kind\":\"one\",\"maxRows\":1},\"transport\":\"dbapi\",\"version\":\"weft.table-operation/0.1\"}}}},\"readSets\":{\"rs\":{\"declaration\":{\"id\":\"rs\"},\"entryDigest\":\"ed672755cf32587832414a523ed2b02c06bb61c4b139e75fda623ca364255e7a\",\"nodes\":{\"root\":{\"dbapiParameterOrder\":[\"id\"],\"dbapiSql\":\"SELECT 1 WHERE $1\",\"nativeDescriptionSql\":\"SELECT 1\",\"obligations\":[],\"outputs\":[{\"name\":\"n\"}],\"parameterSources\":[{\"kind\":\"input\",\"name\":\"id\"}],\"programDigest\":\"0b160e643f03e9cd58be808be0fb88aa7a081096b93dd9496ed8e6d3d342a6c6\",\"result\":{\"kind\":\"one\",\"maxRows\":1},\"transport\":\"dbapi\",\"version\":\"weft.table-operation/0.1\"}},\"sourceDigest\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\"}}}},\"operationProfile\":\"weft.table-operation-module/0.2\",\"target\":{\"major\":18,\"profile\":\"postgresql18\"},\"version\":\"umf.prepared-tables/1\"}",
+    "trustedDigest": "b8964d46808bd8d893f032cf29565e95235cfe8b81a491545a1ff06be140ec40",
+    "expect": {
+     "target": {
+      "profile": "lakebase18",
+      "major": 18
+     },
+     "operationProfile": "weft.table-operation-module/0.2"
+    },
+    "references": {
+     "app": {
+      "bundleDigest": "81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b",
+      "sourceDigest": "cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc",
+      "configurationDigest": "62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15"
+     }
+    }
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "PREPARED_TABLES_PROFILE",
+      "path": "/target"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "profile-operation-profile",
+   "operation": "preparedTables/admit",
+   "input": {
+    "artifact": "{\"artifactDigest\":\"b8964d46808bd8d893f032cf29565e95235cfe8b81a491545a1ff06be140ec40\",\"issuer\":{\"codegenResourceDigest\":\"454349e422f05297191ead13e21d3db520e5abef52055e4964b82fb213f593a1\",\"umfVersion\":\"0.10.24\",\"weftVersion\":\"0.4.59\"},\"modules\":{\"app\":{\"binding\":{\"modelJson\":\"{\\\"tables\\\":[]}\",\"modelSha256\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\",\"nativeLifecycle\":{\"configurationDigest\":\"62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15\",\"deploymentDigest\":\"81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b\",\"module\":\"app\",\"version\":\"umf.table-lifecycle/0.1\"},\"schema\":\"app\"},\"deployment\":{\"bundleDigest\":\"81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b\",\"canonicalization\":\"RFC8785\",\"configuration\":{\"schema\":\"app\"},\"configurationDigest\":\"62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15\",\"module\":\"app\",\"source\":{\"format\":\"json\",\"utf8\":\"{\\\"tables\\\":[]}\"},\"sourceDigest\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\",\"steps\":[],\"version\":\"umf.table-deployment/0.1\"},\"lifecycle\":{\"tables\":[]},\"operations\":{\"get\":{\"declaration\":{\"id\":\"get\",\"version\":\"umf.table-operation/0.1\"},\"entryDigest\":\"4916a94a9d6cfb680c552be9d1eadeaa484c5f36c4486d544e8bf321448b9897\",\"kind\":\"query\",\"shapes\":{\"fixed\":{\"dbapiParameterOrder\":[\"id\"],\"dbapiSql\":\"SELECT 1 WHERE $1\",\"nativeDescriptionSql\":\"SELECT 1\",\"obligations\":[],\"outputs\":[{\"name\":\"n\"}],\"parameterSources\":[{\"kind\":\"input\",\"name\":\"id\"}],\"programDigest\":\"0b160e643f03e9cd58be808be0fb88aa7a081096b93dd9496ed8e6d3d342a6c6\",\"result\":{\"kind\":\"one\",\"maxRows\":1},\"transport\":\"dbapi\",\"version\":\"weft.table-operation/0.1\"}}}},\"readSets\":{\"rs\":{\"declaration\":{\"id\":\"rs\"},\"entryDigest\":\"ed672755cf32587832414a523ed2b02c06bb61c4b139e75fda623ca364255e7a\",\"nodes\":{\"root\":{\"dbapiParameterOrder\":[\"id\"],\"dbapiSql\":\"SELECT 1 WHERE $1\",\"nativeDescriptionSql\":\"SELECT 1\",\"obligations\":[],\"outputs\":[{\"name\":\"n\"}],\"parameterSources\":[{\"kind\":\"input\",\"name\":\"id\"}],\"programDigest\":\"0b160e643f03e9cd58be808be0fb88aa7a081096b93dd9496ed8e6d3d342a6c6\",\"result\":{\"kind\":\"one\",\"maxRows\":1},\"transport\":\"dbapi\",\"version\":\"weft.table-operation/0.1\"}},\"sourceDigest\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\"}}}},\"operationProfile\":\"weft.table-operation-module/0.2\",\"target\":{\"major\":18,\"profile\":\"postgresql18\"},\"version\":\"umf.prepared-tables/1\"}",
+    "trustedDigest": "b8964d46808bd8d893f032cf29565e95235cfe8b81a491545a1ff06be140ec40",
+    "expect": {
+     "target": {
+      "profile": "postgresql18",
+      "major": 18
+     },
+     "operationProfile": "weft.table-operation-module/0.3"
+    },
+    "references": {
+     "app": {
+      "bundleDigest": "81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b",
+      "sourceDigest": "cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc",
+      "configurationDigest": "62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15"
+     }
+    }
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "PREPARED_TABLES_PROFILE",
+      "path": "/target"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "stale-digest",
+   "operation": "preparedTables/admit",
+   "input": {
+    "artifact": "{\"artifactDigest\":\"b8964d46808bd8d893f032cf29565e95235cfe8b81a491545a1ff06be140ec40\",\"issuer\":{\"codegenResourceDigest\":\"454349e422f05297191ead13e21d3db520e5abef52055e4964b82fb213f593a1\",\"umfVersion\":\"0.10.24\",\"weftVersion\":\"0.4.59\"},\"modules\":{\"app\":{\"binding\":{\"modelJson\":\"{\\\"tables\\\":[]}\",\"modelSha256\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\",\"nativeLifecycle\":{\"configurationDigest\":\"62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15\",\"deploymentDigest\":\"81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b\",\"module\":\"app\",\"version\":\"umf.table-lifecycle/0.1\"},\"schema\":\"app\"},\"deployment\":{\"bundleDigest\":\"81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b\",\"canonicalization\":\"RFC8785\",\"configuration\":{\"schema\":\"app\"},\"configurationDigest\":\"62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15\",\"module\":\"app\",\"source\":{\"format\":\"json\",\"utf8\":\"{\\\"tables\\\":[]}\"},\"sourceDigest\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\",\"steps\":[],\"version\":\"umf.table-deployment/0.1\"},\"lifecycle\":{\"tables\":[]},\"operations\":{\"get\":{\"declaration\":{\"id\":\"get\",\"version\":\"umf.table-operation/0.1\"},\"entryDigest\":\"4916a94a9d6cfb680c552be9d1eadeaa484c5f36c4486d544e8bf321448b9897\",\"kind\":\"query\",\"shapes\":{\"fixed\":{\"dbapiParameterOrder\":[\"id\"],\"dbapiSql\":\"SELECT 1 WHERE $1\",\"nativeDescriptionSql\":\"SELECT 1\",\"obligations\":[],\"outputs\":[{\"name\":\"n\"}],\"parameterSources\":[{\"kind\":\"input\",\"name\":\"id\"}],\"programDigest\":\"0b160e643f03e9cd58be808be0fb88aa7a081096b93dd9496ed8e6d3d342a6c6\",\"result\":{\"kind\":\"one\",\"maxRows\":1},\"transport\":\"dbapi\",\"version\":\"weft.table-operation/0.1\"}}}},\"readSets\":{\"rs\":{\"declaration\":{\"id\":\"rs\"},\"entryDigest\":\"ed672755cf32587832414a523ed2b02c06bb61c4b139e75fda623ca364255e7a\",\"nodes\":{\"root\":{\"dbapiParameterOrder\":[\"id\"],\"dbapiSql\":\"SELECT 1 WHERE $1\",\"nativeDescriptionSql\":\"SELECT 1\",\"obligations\":[],\"outputs\":[{\"name\":\"n\"}],\"parameterSources\":[{\"kind\":\"input\",\"name\":\"id\"}],\"programDigest\":\"0b160e643f03e9cd58be808be0fb88aa7a081096b93dd9496ed8e6d3d342a6c6\",\"result\":{\"kind\":\"one\",\"maxRows\":1},\"transport\":\"dbapi\",\"version\":\"weft.table-operation/0.1\"}},\"sourceDigest\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\"}}}},\"operationProfile\":\"weft.table-operation-module/0.2\",\"target\":{\"major\":18,\"profile\":\"postgresql18\"},\"version\":\"umf.prepared-tables/1\"}",
+    "trustedDigest": "b8964d46808bd8d893f032cf29565e95235cfe8b81a491545a1ff06be140ec40",
+    "expect": {
+     "target": {
+      "profile": "postgresql18",
+      "major": 18
+     },
+     "operationProfile": "weft.table-operation-module/0.2"
+    },
+    "references": {
+     "app": {
+      "bundleDigest": "da925a30e31f7fdaa7044e3e5ba4ae17670de82d677b0e7adf5700428a137a36",
+      "sourceDigest": "cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc",
+      "configurationDigest": "62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15"
+     }
+    }
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "PREPARED_TABLES_STALE",
+      "path": "/references/app/bundleDigest"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "stale-module-absent",
+   "operation": "preparedTables/admit",
+   "input": {
+    "artifact": "{\"artifactDigest\":\"b8964d46808bd8d893f032cf29565e95235cfe8b81a491545a1ff06be140ec40\",\"issuer\":{\"codegenResourceDigest\":\"454349e422f05297191ead13e21d3db520e5abef52055e4964b82fb213f593a1\",\"umfVersion\":\"0.10.24\",\"weftVersion\":\"0.4.59\"},\"modules\":{\"app\":{\"binding\":{\"modelJson\":\"{\\\"tables\\\":[]}\",\"modelSha256\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\",\"nativeLifecycle\":{\"configurationDigest\":\"62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15\",\"deploymentDigest\":\"81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b\",\"module\":\"app\",\"version\":\"umf.table-lifecycle/0.1\"},\"schema\":\"app\"},\"deployment\":{\"bundleDigest\":\"81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b\",\"canonicalization\":\"RFC8785\",\"configuration\":{\"schema\":\"app\"},\"configurationDigest\":\"62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15\",\"module\":\"app\",\"source\":{\"format\":\"json\",\"utf8\":\"{\\\"tables\\\":[]}\"},\"sourceDigest\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\",\"steps\":[],\"version\":\"umf.table-deployment/0.1\"},\"lifecycle\":{\"tables\":[]},\"operations\":{\"get\":{\"declaration\":{\"id\":\"get\",\"version\":\"umf.table-operation/0.1\"},\"entryDigest\":\"4916a94a9d6cfb680c552be9d1eadeaa484c5f36c4486d544e8bf321448b9897\",\"kind\":\"query\",\"shapes\":{\"fixed\":{\"dbapiParameterOrder\":[\"id\"],\"dbapiSql\":\"SELECT 1 WHERE $1\",\"nativeDescriptionSql\":\"SELECT 1\",\"obligations\":[],\"outputs\":[{\"name\":\"n\"}],\"parameterSources\":[{\"kind\":\"input\",\"name\":\"id\"}],\"programDigest\":\"0b160e643f03e9cd58be808be0fb88aa7a081096b93dd9496ed8e6d3d342a6c6\",\"result\":{\"kind\":\"one\",\"maxRows\":1},\"transport\":\"dbapi\",\"version\":\"weft.table-operation/0.1\"}}}},\"readSets\":{\"rs\":{\"declaration\":{\"id\":\"rs\"},\"entryDigest\":\"ed672755cf32587832414a523ed2b02c06bb61c4b139e75fda623ca364255e7a\",\"nodes\":{\"root\":{\"dbapiParameterOrder\":[\"id\"],\"dbapiSql\":\"SELECT 1 WHERE $1\",\"nativeDescriptionSql\":\"SELECT 1\",\"obligations\":[],\"outputs\":[{\"name\":\"n\"}],\"parameterSources\":[{\"kind\":\"input\",\"name\":\"id\"}],\"programDigest\":\"0b160e643f03e9cd58be808be0fb88aa7a081096b93dd9496ed8e6d3d342a6c6\",\"result\":{\"kind\":\"one\",\"maxRows\":1},\"transport\":\"dbapi\",\"version\":\"weft.table-operation/0.1\"}},\"sourceDigest\":\"cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc\"}}}},\"operationProfile\":\"weft.table-operation-module/0.2\",\"target\":{\"major\":18,\"profile\":\"postgresql18\"},\"version\":\"umf.prepared-tables/1\"}",
+    "trustedDigest": "b8964d46808bd8d893f032cf29565e95235cfe8b81a491545a1ff06be140ec40",
+    "expect": {
+     "target": {
+      "profile": "postgresql18",
+      "major": 18
+     },
+     "operationProfile": "weft.table-operation-module/0.2"
+    },
+    "references": {
+     "app": {
+      "bundleDigest": "81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b",
+      "sourceDigest": "cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc",
+      "configurationDigest": "62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15"
+     },
+     "other": {
+      "bundleDigest": "81c4a43c455a62c27722deca0e029948f6351cf8d334f6afd345b3f11577310b",
+      "sourceDigest": "cb2b03b89678ec1fb9db96f116e8e8ad81a81f6b9bbc2594bcb7d941e5234ecc",
+      "configurationDigest": "62f7c5abc52d0eb284548e34d7e802e7344828ec872e7295219104a0404dcf15"
+     }
+    }
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "PREPARED_TABLES_STALE",
+      "path": "/references/other"
+     }
+    ]
+   }
+  }
+ ]
+}

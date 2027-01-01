@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:umf:prepared-tables:1",
+  "title": "Prepared UMF tables artifact, one per database",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "target", "issuer", "operationProfile", "modules", "artifactDigest"],
+  "properties": {
+    "version": {"const": "umf.prepared-tables/1"},
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["profile", "major"],
+      "properties": {"profile": {"enum": ["postgresql18", "lakebase18"]}, "major": {"const": 18}}
+    },
+    "issuer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["umfVersion", "weftVersion", "codegenResourceDigest"],
+      "properties": {
+        "umfVersion": {"type": "string"},
+        "weftVersion": {"type": "string"},
+        "codegenResourceDigest": {"$ref": "#/$defs/digest"}
+      }
+    },
+    "operationProfile": {"enum": ["weft.table-operation-module/0.2"]},
+    "modules": {"type": "object", "additionalProperties": {"$ref": "#/$defs/module"}},
+    "artifactDigest": {"$ref": "#/$defs/digest"},
+    "signature": {
+      "description": "Reserved. A later optional signature over artifactDigest goes here, outside the digest. umf.prepared-tables/1 admission refuses the member until a verifier is specified.",
+      "type": "object"
+    }
+  },
+  "$defs": {
+    "digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "module": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["deployment", "binding", "lifecycle", "operations", "readSets"],
+      "properties": {
+        "deployment": {
+          "type": "object",
+          "required": ["version", "source", "sourceDigest", "configuration", "configurationDigest", "bundleDigest"],
+          "properties": {
+            "version": {"enum": ["umf.table-deployment/0.1", "umf.table-deployment/0.2"]},
+            "source": {"type": "object", "required": ["utf8"], "properties": {"utf8": {"type": "string"}}},
+            "sourceDigest": {"$ref": "#/$defs/digest"},
+            "configurationDigest": {"$ref": "#/$defs/digest"},
+            "bundleDigest": {"$ref": "#/$defs/digest"}
+          }
+        },
+        "binding": {
+          "type": "object",
+          "required": ["modelJson", "modelSha256", "schema", "nativeLifecycle"],
+          "properties": {
+            "modelJson": {"type": "string"},
+            "modelSha256": {"$ref": "#/$defs/digest"},
+            "nativeLifecycle": {
+              "type": "object",
+              "required": ["version", "module", "configurationDigest", "deploymentDigest"],
+              "properties": {"version": {"const": "umf.table-lifecycle/0.1"}}
+            }
+          }
+        },
+        "lifecycle": {},
+        "operations": {"type": "object", "additionalProperties": {"$ref": "#/$defs/operation"}},
+        "readSets": {"type": "object", "additionalProperties": {"$ref": "#/$defs/readSet"}}
+      }
+    },
+    "operation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "declaration", "shapes", "entryDigest"],
+      "properties": {
+        "kind": {"enum": ["query", "read", "write"]},
+        "declaration": {"type": "object"},
+        "shapes": {
+          "type": "object",
+          "propertyNames": {"enum": ["fixed", "single", "single+after", "batch", "batch+after", "matrix", "item"]},
+          "additionalProperties": {"$ref": "#/$defs/program"}
+        },
+        "entryDigest": {"$ref": "#/$defs/digest"}
+      }
+    },
+    "readSet": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["declaration", "nodes", "sourceDigest", "entryDigest"],
+      "properties": {
+        "declaration": {"type": "object"},
+        "nodes": {"type": "object", "additionalProperties": {"$ref": "#/$defs/program"}},
+        "sourceDigest": {"$ref": "#/$defs/digest"},
+        "entryDigest": {"$ref": "#/$defs/digest"}
+      }
+    },
+    "program": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["dbapiSql", "nativeDescriptionSql", "dbapiParameterOrder", "parameterSources", "outputs", "result", "obligations", "transport", "version", "programDigest"],
+      "properties": {
+        "dbapiSql": {"type": "string"},
+        "nativeDescriptionSql": {"type": "string"},
+        "dbapiParameterOrder": {"type": "array"},
+        "parameterSources": {"type": "array"},
+        "outputs": {"type": "array"},
+        "result": {"type": "object"},
+        "obligations": {"type": "array"},
+        "transport": {},
+        "version": {"const": "weft.table-operation/0.1"},
+        "programDigest": {"$ref": "#/$defs/digest"}
+      }
+    }
+  }
+}
