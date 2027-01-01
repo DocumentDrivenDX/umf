@@ -591,7 +591,7 @@ initialization) are tried in that order.
 - `app.lower` lowers only access rules and read sets. It emits the CONTRACT-090 read set without its `read` declarations (A2 binds them), with a fixed `page` of 100, and it does not
   emit `memberIn` (A9). Actions, handler reads, constraints and data steps are not lowered. `umf.tables` has no negation of `memberOfRole`, so D-22's `not` of a role test is
   refused in access rules (`APP_NOT_LOWERED`) and still lowers in preconditions. No Weft or PostgreSQL run has checked that the emitted row rules mean what `app.preview` computes from them.
-- `app.preview` evaluates the lowered row rules itself. It does not filter the joined rows of a `via` by their own record's rule as a database does, and it does not serve paging, child nodes or the handler reads of A11.
+- `app.preview` evaluates the lowered row rules itself. It does not serve paging, child nodes or the handler reads of A11.
 - `app.validate` does not yet give `EXPR_TYPE` from the document's field types (CONTRACT-091 "Values and types" says a
   mismatch known from the document is reported at validation). It gives `EXPR_TYPE` only for the types a tree fixes by
   itself; a mismatch that needs a field's type is reported by `app.evaluate`.

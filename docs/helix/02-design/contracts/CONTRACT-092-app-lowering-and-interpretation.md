@@ -661,7 +661,7 @@ so by name **[G2]**.
   foreign key of the relationship (forward or inverse) admits the inner rule. A rule that fails to evaluate hides the row and is listed in `errors` as `{record, key, code, path}`.
   A `read` naming no read set of `lowered`, a missing `lowered`, rows naming an unknown record, a row without its key or an identity without a key is `INVALID`
   at the pointer; two rows of one record with one key are `CONFLICT`; more than 10,000 rows is `APP_PREVIEW_LIMIT`; a document with a validation error is refused with its errors.
-  The joined rows of a `via` are not filtered by their own record's rule, which a database would apply. Paging (`next`, `more`), child nodes and handler reads are not served yet.
+  A `via` counts a related row only when that row also passes its own record's `select` rule for the identity, as a database applies the joined table's row rule; a record with no `select` rule shows nothing (D-1). Rules of related records that read each other in a cycle hide the row and are listed in `errors` as `APP_NOT_LOWERED`. Paging (`next`, `more`), child nodes and handler reads are not served yet.
 - **Writes.** A bound `tx/2` invocation applies its `assert`, exact-key, `insert/1` and
   selector effects (CONTRACT-912, with `limit`, `expect` and `on_limit` `reject`) in order, each
   checked against the lowered row rule for its command, and returns the `tx/2` outcome.
