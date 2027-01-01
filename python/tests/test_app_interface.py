@@ -16,7 +16,7 @@ CASES = [
 
 
 def test_the_module_offers_every_app_operation():
-    assert app.OPERATIONS == ("evaluate", "validate", "derive", "preview", "lower", "bind", "interpret")
+    assert app.OPERATIONS == ("evaluate", "validate", "derive", "preview", "lower", "bind", "interpret", "samples", "checks")
     assert all(callable(getattr(app, name)) for name in app.OPERATIONS)
 
 

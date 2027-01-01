@@ -40,7 +40,7 @@ fn safe_integer(text: &str) -> Option<Json> {
 /// A value that fits its field, as the input the `tx/2` action takes: text stays text, whole
 /// numbers within 2^53 are numbers, and every other number travels as text until a decimal
 /// carrier exists.
-fn fit(param: &Json, value: &Json) -> Result<Json, String> {
+pub(crate) fn fit(param: &Json, value: &Json) -> Result<Json, String> {
     let kind = param["type"].as_str().unwrap_or_default();
     let normalized = match kind {
         "boolean" => match value {

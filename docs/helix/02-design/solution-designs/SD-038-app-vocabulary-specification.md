@@ -333,6 +333,8 @@ A8 exposes `app.evaluate`, `app.validate`, `app.derive`, `app.preview` and `app.
 | B6 | The database gates (CONTRACT-093, ADR-010 decision 4) | The host's workers | 1 week |
 | B7 | The studio uses the TypeScript interface for preview and authoring of these members | The studio | 1.5 weeks |
 
+B4 is built as `app.samples` and `app.checks` (CONTRACT-092 "Samples and checks"), with `fixtures/app/samples` and `fixtures/app/checks`, and their database cases run through the ADR-010 harness in the `python-app-lower-native` job on PostgreSQL 18 (`python/umf_access/tests/test_app_checks_native.py`). Assert steps run against the database now. Action steps that bind are expected failures until B2 (Weft's statement program for `tx/2`) lands.
+
 B1 is built as the operations of CONTRACT-911 "Decision functions": `actions/tx2/admit`, `bind`, `checkHorizon`, `decideReceipt` and `interpret`, for exact-key effects, `insert/1` and `assert`, with their corpus under `fixtures/actions-tx/functions/`. The emit ids of SD-911 section 2.2 wait for `emit`, which is outside the subset.
 
 B3 is built as `app.lower` for actions (CONTRACT-092 "The lowered action, `app.bind` and `app.interpret`"), `app.bind` and `app.interpret`, with D-18, D-20, D-21 and D-22 (as input checks) and the order of refusals; its corpus is `fixtures/app/lower/actions.cases.json`, `fixtures/app/bind` and `fixtures/app/interpret`. The `bootstrap` mark waits for SD-035 memberships (A9) and derives from them, and the aggregate precondition (D-19) waits for C4.
@@ -591,6 +593,7 @@ initialization) are tried in that order.
   scope or data of more than about 15 digits is text, so arithmetic and comparison on it give `EXPR_TYPE`. C-1 is exact end to
   end for expression literals and computed values only, not for stored decimal fields, until that carrier is specified.
 - The expected 7 handlers and the effect of each widening are the studio's change report's reading of the formulas. No lowering has run, and the report says so. That a month lock by rule (a lock row plus entry row rules, no stepping) needs no write to the entries is stated here as a design, not checked against SD-035's row rules in code.
+- The tables deployment does not compile an optional string field (`nullability` optional) or a `length` facet with `unit: codepoints` (`TABLES_FIELD_SHAPE`, and a blocking `UNKNOWN_FACET_UNIT` warning), so a document with one cannot be deployed for the database cases of `app.checks`. The `app.checks` fixture document's `note` is therefore required and has no length facet (`fixtures/app/checks`); the bind corpus keeps the optional, length-faceted `note`. A lowering step that maps them to a native column, or the tables extension accepting them, removes the workaround.
 - `app.validate` uses the `jsonschema` crate (default features off) for the package schema. Its WebAssembly size and load
   time were not measured against the section 12 targets (module size, cold and warm load, `app.validate` on the example
   app). The `wasm32-unknown-unknown` build of `umf-core-wasm` compiles; nothing more is claimed.

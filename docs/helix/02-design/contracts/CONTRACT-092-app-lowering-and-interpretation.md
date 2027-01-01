@@ -31,7 +31,7 @@ ddx:
 
 # CONTRACT-092: App lowering and interpretation functions for `umf.app`
 
-**Package:** `umf.app` 0.2.0. **Status:** draft. The `umf-app` crate implements `app.validate` (slice A4), `app.derive` (slice A6), `app.preview` for reads (slice A11) and for writes (slice B5) and `app.lower` for access and read sets (slice A5); the other functions are not built. The owner accepted the change list on 2026-12-30: D-1 to D-11 as SD-038 Q-1 ("Accept both lists"), and D-12 to D-16 as the answers to Q-2, Q-3 and the rest (SD-038 section 8).
+**Package:** `umf.app` 0.2.0. **Status:** draft. The `umf-app` crate implements `app.validate` (slice A4), `app.derive` (slice A6), `app.samples` and `app.checks` (slice B4), `app.preview` for reads (slice A11) and for writes (slice B5) and `app.lower` for access and read sets (slice A5); the other functions are not built. The owner accepted the change list on 2026-12-30: D-1 to D-11 as SD-038 Q-1 ("Accept both lists"), and D-12 to D-16 as the answers to Q-2, Q-3 and the rest (SD-038 section 8).
 The contract is accepted under ADR-011 when a `Fixtures:` line stands under every
 normative rule and its evidence passes.
 
@@ -656,23 +656,30 @@ The host calls `app.derive` on any read-set response before it shows it or hands
 
 ## Samples and checks
 
-`app.samples` gives each record's sample rows, converted by field type, with
-relationship targets before their sources.
+`app.samples` takes `{document}` and returns `{clock?, identities, records}`. `identities` are the sample identities as
+`{id, key, roles}` (`key` is the identity's own, else its `id`). `records` are `{record, rows}` with each row's values
+converted by field type (`app.bind`'s rule: a number within 2^53 is a number, any other integer or decimal is text; a
+date or timestamp must parse), and with relationship targets before their sources, else in declared order. A value
+that does not fit its field, a field the record does not have or a record the document does not have is `INVALID` at
+its pointer; a document with a validation error is refused with its errors.
 
-`app.checks` turns each check into one database case of the shared fixture format.
-The case starts from the samples, loaded under the batch audience into an empty
-database with the lowered schema and row rules, at the check's clock, else
-`samples.clock`. It has one step per check step:
+`app.checks` takes `{document}` and returns `{cases, notLowered}`: one database case of the shared fixture format
+(fixtures README, "Database case") for each check whose action steps all lower whole, and an `APP_NOT_LOWERED`
+entry at the path of the step for each check that does not (a handler action has no lowered `tx/2` action to run).
+A case is `{kind: "database", id, section, statements, expect}`. Its first statement is the plug point
+`{action: {name: "app.load", clock, samples}}`: the host's provider loads the samples under the batch audience into
+an empty database with the lowered schema and row rules, at the check's clock, else `samples.clock`. Each step
+is one more statement, `{action: {name: "app.step", index, as, clock, ...}, observe: "step-<index>"}` with
+`as` the signed person `{key, roles}`. An `action` step carries `action`, `params`, `bind` (rules the provider
+evaluates as that person), `notified` and `declared`, the check's `outcome` (`ok`, `refused` or a code); the provider
+runs `app.bind`, the lowered `tx/2` action as that person and `app.interpret`, and returns one row
+`{result: "ok" | <code>}`, with `refused` for any failure when `declared` is `refused`. An `assert` step carries the
+rule, which the provider evaluates with `app.evaluate` over the rows that person reads (`rows()`, `user`, `today`,
+`now`), and returns `{result: true | false}`. `expect` is the final step's `result` and, for the earlier ones,
+`steps`: the declared outcome of each, so the shared comparison decides each step.
 
-- `as` names the sample identity, signed as in "Identity".
-- An `action` step is `app.bind`, then the lowered `tx/2` action run as that person,
-  then `app.interpret`. Its declared outcome is the check's `outcome`: `ok`,
-  `refused`, or a code.
-- An `assert` step is `app.evaluate` over the rows that person reads; its declared
-  outcome is that the rule holds.
-
-The database harness of CONTRACT-093 runs the cases and compares each step with its
-declared outcome. A check never touches live data.
+The database harness of CONTRACT-093 runs the cases and compares each step with its declared outcome. A check never
+touches live data.
 
 ## The preview store
 

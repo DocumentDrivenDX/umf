@@ -801,6 +801,8 @@ export interface AppEngine {
  lower(request: Record<string, unknown>): any;
  bind(request: Record<string, unknown>): any;
  interpret(request: Record<string, unknown>): any;
+ samples(request: Record<string, unknown>): any;
+ checks(request: Record<string, unknown>): any;
 }
 export declare function createAppEngine(module: any, options?: {profile?: 'cooperative' | 'hard-isolated'; controls?: UmfCoreControls}): AppEngine;
 

@@ -42,6 +42,8 @@ from an implementation's output.
 | `fixtures/app/run/<topic>.json` | A `app.checks` case, the lowered document, preview rows and handler answers; the per-step results and rows after | `app.run_case` |
 | `fixtures/app/preview/<topic>.json` | Lowered document, rows, identity, clock and an invocation; the outcome, rows after, publications and aggregate results | `app.preview` |
 | `fixtures/app/admit/<topic>.json` | A lowered handler action, bound inputs, read responses and a handler answer; the effects admitted or the exact refusal | `app.admit_answer`, `app.admit_reads` |
+| `fixtures/app/samples/<topic>.json` | A document; the seed rows and identities, or the exact diagnostics | `app.samples` |
+| `fixtures/app/checks/<topic>.json` | A document; the database cases of its checks and the checks not lowered | `app.checks` |
 | `fixtures/app/derive/<topic>.json` | A document, an identity, a read-set response, a clock; the expected rows with derived values | `app.derive` |
 | `fixtures/app/apps/<app>.umf.json` | Whole app documents, whose checks become database cases through `app.checks` | `app.checks`, `app.samples` |
 
@@ -119,6 +121,7 @@ second implementation to compare with.
 
 | Run | Who runs it | Where |
 | --- | --- | --- |
+| `app.checks` over a fixture document, through the harness with `python/umf_access/tests/app_checks_provider.py` (`test_app_checks_native.py`, job `python-app-lower-native`): assert steps run; action steps that bind are expected failures until Weft's `tx/2` statement program exists (SD-038 B2) | CI, PostgreSQL 18, on every pull request |
 | The example app's seven checks, as two different signed people | CI | PostgreSQL 18, on every pull request that touches `umf-app` or `fixtures/app` |
 | The gates: the same cases, with a stated corpus version | The host's workers, with the harness, as ADR-010 decision 4 decides | PostgreSQL 18 and the managed PostgreSQL service; the log is attached to the acceptance pull request |
 | `app.preview` over the same cases | CI | Informative only, never a gate |
