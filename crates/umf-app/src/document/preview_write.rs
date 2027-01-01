@@ -229,13 +229,15 @@ fn limit(effect: &Json) -> Result<usize, Vec<Diag>> {
     Ok(effect["limit"].as_u64().unwrap_or(1) as usize)
 }
 
-fn bounds(effect: &Json) -> (u64, Option<u64>, bool) {
+fn bounds(effect: &Json) -> Result<(u64, Option<u64>), Vec<Diag>> {
     let expect = &effect["expect"];
-    (
-        expect["min"].as_u64().unwrap_or(0),
-        expect["max"].as_u64(),
-        expect["on_unmet"] == "report",
-    )
+    if expect.get("on_unmet").is_some_and(|mode| mode != "reject") {
+        return Err(unsupported(
+            "/invoke/action/effects",
+            "A preview applies on_unmet reject only",
+        ));
+    }
+    Ok((expect["min"].as_u64().unwrap_or(0), expect["max"].as_u64()))
 }
 
 fn stopped(id: &str, status: &str) -> Json {
@@ -252,7 +254,7 @@ fn exact(store: &mut Store, effect: &Json, delete: bool) -> Result<Step, Vec<Dia
     let id = text(effect, "id");
     let record = text(effect, "record");
     let key = key_of(&operand(&effect["key"], store.inputs));
-    let (min, _, _) = bounds(effect);
+    let (min, _) = bounds(effect)?;
     store.shape(record)?;
     let found = match key {
         Some(key) => store
@@ -301,16 +303,11 @@ fn assertion(store: &mut Store, effect: &Json) -> Result<Step, Vec<Diag>> {
             }
         }
     }
-    let (min, max, report) = bounds(effect);
+    let (min, max) = bounds(effect)?;
     let met = matched as u64 >= min && max.is_none_or(|max| matched as u64 <= max);
     if met {
         return Ok(Step::Row(
             json!({"effect": id, "status": "ok", "matched": matched}),
-        ));
-    }
-    if report {
-        return Ok(Step::Row(
-            json!({"effect": id, "status": "ok", "matched": matched, "met": false}),
         ));
     }
     Ok(Step::Stop(stopped(id, "expect_unmet")))
@@ -320,16 +317,14 @@ fn insertion(store: &mut Store, effect: &Json) -> Result<Step, Vec<Diag>> {
     let id = text(effect, "id");
     let record = text(effect, "record").to_string();
     let key_field = store.shape(&record)?.key.clone();
-    let mode = effect["on_conflict"].as_str().unwrap_or("reject");
-    if !matches!(mode, "reject" | "skip" | "update") {
+    if effect["on_conflict"].as_str().unwrap_or("reject") != "reject" {
         return Err(unsupported(
             "/invoke/action/effects",
-            "A preview applies on_conflict reject, skip and update",
+            "A preview applies on_conflict reject only",
         ));
     }
-    let mut statuses = Vec::new();
-    let mut seen = BTreeSet::new();
     let mut pending = Vec::new();
+    let mut seen = BTreeSet::new();
     for (index, source) in array(effect, "rows").iter().enumerate() {
         let at = format!("/invoke/action/effects/{id}/rows/{index}");
         let Some(source) = source.as_object() else {
@@ -347,39 +342,23 @@ fn insertion(store: &mut Store, effect: &Json) -> Result<Step, Vec<Diag>> {
         }
         pending.push((key, row));
     }
-    let original = store.rows.clone();
-    for (key, row) in pending {
-        let shown = row[&key_field].clone();
-        let existing = store
+    let mut statuses = Vec::new();
+    for (key, row) in &pending {
+        if store
             .rows
             .get(&record)
-            .and_then(|set| set.get(&key))
-            .cloned();
-        match (existing, mode) {
-            (None, _) => {
-                store
-                    .rows
-                    .entry(record.clone())
-                    .or_default()
-                    .insert(key, Json::Object(row));
-                statuses.push(json!({"key": shown, "status": "inserted"}));
-            }
-            (Some(_), "skip") => statuses.push(json!({"key": shown, "status": "exists"})),
-            (Some(current), "update") => {
-                let mut fields = current.as_object().cloned().unwrap_or_default();
-                fields.extend(row);
-                store
-                    .rows
-                    .entry(record.clone())
-                    .or_default()
-                    .insert(key, Json::Object(fields));
-                statuses.push(json!({"key": shown, "status": "updated"}));
-            }
-            (Some(_), _) => {
-                store.rows = original;
-                return Ok(Step::Failure(json!({"sqlstate": "23505"})));
-            }
+            .is_some_and(|set| set.contains_key(key))
+        {
+            return Ok(Step::Failure(json!({"sqlstate": "23505"})));
         }
+        statuses.push(json!({"key": row[&key_field], "status": "inserted"}));
+    }
+    for (key, row) in pending {
+        store
+            .rows
+            .entry(record.clone())
+            .or_default()
+            .insert(key, Json::Object(row));
     }
     Ok(Step::Row(
         json!({"effect": id, "status": "ok", "statuses": statuses}),
@@ -428,6 +407,7 @@ pub(super) fn write(
             candidate["id"] == effect["id"]
                 && candidate["kind"] == effect["kind"]
                 && candidate["record"] == effect["record"]
+                && candidate["on_conflict"] == effect["on_conflict"]
         });
         if !known {
             return Err(invalid(

@@ -337,6 +337,8 @@ B1 is built as the operations of CONTRACT-911 "Decision functions": `actions/tx2
 
 B3 is built as `app.lower` for actions (CONTRACT-092 "The lowered action, `app.bind` and `app.interpret`"), `app.bind` and `app.interpret`, with D-18, D-20, D-21 and D-22 (as input checks) and the order of refusals; its corpus is `fixtures/app/lower/actions.cases.json`, `fixtures/app/bind` and `fixtures/app/interpret`. The `bootstrap` mark waits for SD-035 memberships (A9) and derives from them, and the aggregate precondition (D-19) waits for C4.
 
+B5 is built as the write half of `app.preview` (CONTRACT-092 "The preview store", Writes): one bound `tx/2` invocation over the preview rows, with `assert`, `insert` and exact-key `set` and `delete`; its corpus is `fixtures/app/preview/writes.cases.json`. It runs in the browser or any interface, never on a host. It produces no `DENIED`, because the app document carries only `select` rules, and no publications until `emit` is in the subset.
+
 - **Effort:** 3 to 4 weeks of dependencies, 5.5 to 6.5 weeks of this design, 1 week
   of the host's and 1.5 weeks of the studio's.
 
