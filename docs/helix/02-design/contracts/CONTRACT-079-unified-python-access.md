@@ -156,9 +156,12 @@ digest as `schema`; requests also carry `contract: "umf.access/1"`.
 - Action: `kind: "apply"`, action ID, inputs, idempotency_key. Response has
   created/changed arrays of `{record, key}`, counts and consistency_token.
 - Error: `{schema, error: {code, field?, precondition?}}`. Known codes are
-  INVALID, DENIED, CONFLICT, PRECONDITION_FAILED, TOO_MANY_ROWS, LIMIT_EXCEEDED, BUSY,
-  UNSUPPORTED, SCHEMA_MISMATCH, WRITE_OUTCOME_UNKNOWN, NOT_YET_CURRENT and
-  INVALID_CURSOR. Unknown/malformed responses fail closed.
+  INVALID, DENIED, CONFLICT, REFERENCE_MISSING, PRECONDITION_FAILED, TOO_MANY_ROWS,
+  LIMIT_EXCEEDED, BUSY, UNSUPPORTED, SCHEMA_MISMATCH, WRITE_OUTCOME_UNKNOWN,
+  NOT_YET_CURRENT and INVALID_CURSOR. A foreign-key violation (SQLSTATE 23503)
+  reports REFERENCE_MISSING: the referenced row does not exist. Unique and
+  primary-key violations (23505) remain CONFLICT: the write collides with an
+  existing row. Unknown/malformed responses fail closed.
 [CONTRACT-090](CONTRACT-090-declared-read-sets.md) proposes a fourth request kind,
 `readSet`, for declared trees of reads. It is not implemented.
 

@@ -431,8 +431,10 @@ def reason_code(error: BaseException) -> str:
         code = getattr(current, "sqlstate", None) or getattr(current, "pgcode", None)
         if code == "42501":
             return "DENIED"
-        if code in {"23505", "23503"}:
+        if code == "23505":
             return "CONFLICT"
+        if code == "23503":
+            return "REFERENCE_MISSING"
         if code in {"23502", "22001", "22003", "22P02"}:
             return "INVALID"
         if code == "23514":
