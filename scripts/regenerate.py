@@ -17,6 +17,7 @@ STEPS = [
     ("codegen resources", [PY, "scripts/sync-codegen-resources.py", "--write"], [PY, "scripts/sync-codegen-resources.py", "--check"]),
     ("action plan identity", ["bun", "scripts/actions-plan-identity.ts"], ["bun", "scripts/actions-plan-identity.ts", "--check"]),
     ("prepared core cases", ["bun", "scripts/generate-prepared-core-cases.ts"], ["bun", "scripts/generate-prepared-core-cases.ts", "--check"]),
+    ("prepared-tables fixture", [PY, "scripts/build-prepared-tables-fixture.py"], [PY, "scripts/build-prepared-tables-fixture.py", "--check"]),
 ]
 
 
